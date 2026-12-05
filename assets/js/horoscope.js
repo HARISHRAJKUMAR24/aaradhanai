@@ -1,4 +1,5 @@
 const boot = JSON.parse(document.getElementById("astroConfig").textContent);
+
 function renderPrediction(root, value) {
     root.replaceChildren();
     const inline = (parent, text) => {
@@ -50,24 +51,28 @@ function renderPrediction(root, value) {
         }
     }
 }
-/* ===== CORE ===== */
+
+/* ===== CORE ASTRONOMY ===== */
 const D = Math.PI / 180,
     n360 = x => ((x % 360) + 360) % 360,
     AYAN0 = 23.8520;
+
 const jdUT = (y, m, d, h) => {
     if (m <= 2) {
         y--;
-        m += 12
+        m += 12;
     }
     const A = Math.floor(y / 100),
         B = 2 - A + Math.floor(A / 4);
-    return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5 + h / 24
+    return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5 + h / 24;
 };
+
 const T = jd => (jd - 2451545) / 36525,
     ayan = jd => {
         const t = T(jd);
-        return AYAN0 + (5028.796195 * t + 1.1054348 * t * t) / 3600
+        return AYAN0 + (5028.796195 * t + 1.1054348 * t * t) / 3600;
     };
+
 const rahu = jd => n360(125.04452 - 1934.136261 * T(jd) - ayan(jd));
 
 function lagna(jd, lat, lon) {
@@ -75,58 +80,30 @@ function lagna(jd, lat, lon) {
         g = n360(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * t * t),
         r = n360(g + lon) * D,
         e = (23.4392911 - 0.0130042 * t) * D;
-    return n360(Math.atan2(Math.cos(r), -(Math.sin(r) * Math.cos(e) + Math.tan(lat * D) * Math.sin(e))) / D - ayan(jd))
+    return n360(Math.atan2(Math.cos(r), -(Math.sin(r) * Math.cos(e) + Math.tan(lat * D) * Math.sin(e))) / D - ayan(jd));
 }
 
 function sidLon(body, jd) {
     const dt = new Date((jd - 2440587.5) * 864e5),
         v = Astronomy.GeoVector(body, dt, true),
         e = 23.4392911 * D;
-    return n360(Math.atan2(v.y * Math.cos(e) + v.z * Math.sin(e), v.x) / D - ayan(jd))
+    return n360(Math.atan2(v.y * Math.cos(e) + v.z * Math.sin(e), v.x) / D - ayan(jd));
 }
+
 const NK = ['அசுவினி', 'பரணி', 'கார்த்திகை', 'ரோகிணி', 'மிருகசீரிஷம்', 'திருவாதிரை', 'புனர்பூசம்', 'பூசம்', 'ஆயில்யம்', 'மகம்', 'பூரம்', 'உத்திரம்', 'அஸ்தம்', 'சித்திரை', 'சுவாதி', 'விசாகம்', 'அனுஷம்', 'கேட்டை', 'மூலம்', 'பூராடம்', 'உத்திராடம்', 'திருவோணம்', 'அவிட்டம்', 'சதயம்', 'பூரட்டாதி', 'உத்திரட்டாதி', 'ரேவதி'];
 const NKE = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'P.Phalguni', 'U.Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'P.Ashadha', 'U.Ashadha', 'Shravana', 'Dhanishta', 'Shatabhisha', 'P.Bhadrapada', 'U.Bhadrapada', 'Revati'];
 const RA = ['மேஷம்', 'ரிஷபம்', 'மிதுனம்', 'கடகம்', 'சிம்மம்', 'கன்னி', 'துலாம்', 'விருச்சிகம்', 'தனுசு', 'மகரம்', 'கும்பம்', 'மீனம்'],
     RAE = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 const LORD = ['செவ்வாய்', 'சுக்கிரன்', 'புதன்', 'சந்திரன்', 'சூரியன்', 'புதன்', 'சுக்கிரன்', 'செவ்வாய்', 'குரு', 'சனி', 'சனி', 'குரு'];
 const DL = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'],
-    DY = {
-        Ketu: 7,
-        Venus: 20,
-        Sun: 6,
-        Moon: 10,
-        Mars: 7,
-        Rahu: 18,
-        Jupiter: 16,
-        Saturn: 19,
-        Mercury: 17
-    };
-const PT = {
-    Sun: 'சூரியன்',
-    Moon: 'சந்திரன்',
-    Mars: 'செவ்வாய்',
-    Mercury: 'புதன்',
-    Jupiter: 'குரு',
-    Venus: 'சுக்கிரன்',
-    Saturn: 'சனி',
-    Rahu: 'ராகு',
-    Ketu: 'கேது'
-};
-const PA = {
-    Sun: 'சூ',
-    Moon: 'சந்',
-    Mars: 'செ',
-    Mercury: 'பு',
-    Jupiter: 'குரு',
-    Venus: 'சுக்',
-    Saturn: 'சனி',
-    Rahu: 'ரா',
-    Ketu: 'கே'
-};
+    DY = { Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7, Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17 };
+const PT = { Sun: 'சூரியன்', Moon: 'சந்திரன்', Mars: 'செவ்வாய்', Mercury: 'புதன்', Jupiter: 'குரு', Venus: 'சுக்கிரன்', Saturn: 'சனி', Rahu: 'ராகு', Ketu: 'கேது' };
+const PA = { Sun: 'சூ', Moon: 'சந்', Mars: 'செ', Mercury: 'பு', Jupiter: 'குரு', Venus: 'சுக்', Saturn: 'சனி', Rahu: 'ரா', Ketu: 'கே' };
 const TI = ['பிரதமை', 'துவிதியை', 'திருதியை', 'சதுர்த்தி', 'பஞ்சமி', 'சஷ்டி', 'சப்தமி', 'அஷ்டமி', 'நவமி', 'தசமி', 'ஏகாதசி', 'துவாதசி', 'திரயோதசி', 'சதுர்த்தசி'],
     KA = ['பவம்', 'பாலவம்', 'கௌலவம்', 'தைதுலம்', 'கரசை', 'வணிசை', 'பத்திரை'],
     YG = 'Vishkambha Priti Ayushman Saubhagya Shobhana Atiganda Sukarma Dhriti Shula Ganda Vriddhi Dhruva Vyaghata Harshana Vajra Siddhi Vyatipata Variyan Parigha Shiva Siddha Sadhya Shubha Shukla Brahma Indra Vaidhriti'.split(' '),
     VA = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
+
 const nak = l => {
     const s = 360 / 27,
         i = Math.floor(l / s);
@@ -134,7 +111,7 @@ const nak = l => {
         i,
         pada: Math.floor((l % s) / (s / 4)) + 1,
         frac: (l % s) / s
-    }
+    };
 };
 
 function compute(y, mo, d, h, mi, s, off, lat, lon) {
@@ -147,16 +124,10 @@ function compute(y, mo, d, h, mi, s, off, lat, lon) {
         P[b] = {
             l,
             r: b !== 'Sun' && b !== 'Moon' && n360(c - a + 180) - 180 < 0
-        }
+        };
     }
-    P.Rahu = {
-        l: rahu(jd),
-        r: true
-    };
-    P.Ketu = {
-        l: n360(P.Rahu.l + 180),
-        r: true
-    };
+    P.Rahu = { l: rahu(jd), r: true };
+    P.Ketu = { l: n360(P.Rahu.l + 180), r: true };
     const lg = lagna(jd, lat, lon),
         m = P.Moon.l,
         sn = P.Sun.l,
@@ -172,7 +143,7 @@ function compute(y, mo, d, h, mi, s, off, lat, lon) {
         ka,
         yg: YG[Math.floor(n360(sn + m) / (360 / 27))],
         wd: new Date(Date.UTC(y, mo - 1, d)).getUTCDay()
-    }
+    };
 }
 
 function dashas(moon, jd) {
@@ -183,15 +154,10 @@ function dashas(moon, jd) {
     for (let k = 0; k < 9; k++) {
         const L = DL[(i0 + k) % 9],
             len = DY[L] * 365.25;
-        o.push({
-            L,
-            st,
-            en: st + len,
-            y: DY[L]
-        });
-        st += len
+        o.push({ L, st, en: st + len, y: DY[L] });
+        st += len;
     }
-    return o
+    return o;
 }
 
 function bhuktis(md) {
@@ -201,45 +167,241 @@ function bhuktis(md) {
     for (let k = 0; k < 9; k++) {
         const L = DL[(i0 + k) % 9],
             len = md.y * DY[L] / 120 * 365.25;
-        o.push({
-            L,
-            st,
-            en: st + len
-        });
-        st += len
+        o.push({ L, st, en: st + len });
+        st += len;
     }
-    return o
+    return o;
 }
 
 const $ = id => document.getElementById(id),
     fd = jd => {
         const d = new Date((jd - 2440587.5) * 864e5 + 19800e3);
-        return String(d.getUTCDate()).padStart(2, '0') + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + d.getUTCFullYear()
+        return String(d.getUTCDate()).padStart(2, '0') + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + d.getUTCFullYear();
     };
 const dms = x => {
     x = Math.round(x * 3600);
-    return Math.floor(x / 3600) + '°' + String(Math.floor(x % 3600 / 60)).padStart(2, '0') + "'" + String(x % 60).padStart(2, '0') + '"'
+    return Math.floor(x / 3600) + '°' + String(Math.floor(x % 3600 / 60)).padStart(2, '0') + "'" + String(x % 60).padStart(2, '0') + '"';
 };
 const HOME = [
-    [0, 1],
-    [0, 2],
-    [0, 3],
-    [1, 3],
-    [2, 3],
-    [3, 3],
-    [3, 2],
-    [3, 1],
-    [3, 0],
-    [2, 0],
-    [1, 0],
-    [0, 0]
+    [0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [3, 3],
+    [3, 2], [3, 1], [3, 0], [2, 0], [1, 0], [0, 0]
 ];
-const CITY = {};
-'Chennai,13.08,80.27;Thanjavur,10.77,79.13;Coimbatore,11.02,76.96;Madurai,9.92,78.12;Trichy,10.80,78.69;Tiruchirappalli,10.80,78.69;Salem,11.66,78.15;Tirunelveli,8.73,77.70;Erode,11.34,77.73;Vellore,12.92,79.13;Tiruppur,11.11,77.34;Thoothukudi,8.76,78.13;Nagercoil,8.18,77.43;Kanyakumari,8.08,77.54;Dindigul,10.37,77.98;Karur,10.96,78.08;Namakkal,11.22,78.17;Kumbakonam,10.96,79.38;Cuddalore,11.75,79.77;Pudukkottai,10.38,78.82;Sivaganga,9.85,78.48;Ramanathapuram,9.37,78.83;Virudhunagar,9.59,77.96;Theni,10.01,77.48;Krishnagiri,12.52,78.21;Dharmapuri,12.13,78.16;Nagapattinam,10.77,79.84;Tiruvarur,10.77,79.64;Pollachi,10.66,77.01;Hosur,12.74,77.83;Pondicherry,11.93,79.83;Bengaluru,12.97,77.59;Hyderabad,17.39,78.49;Mumbai,19.08,72.88;Delhi,28.61,77.21;Kolkata,22.57,88.36;Kochi,9.93,76.27;Thiruvananthapuram,8.52,76.94;Colombo,6.93,79.85'.split(';').forEach(s => {
-    const [a, b, c] = s.split(',');
-    CITY[a.toLowerCase()] = [+b, +c];
-    $('cl').innerHTML += '<option value="' + a + '">'
-});
+
+/* ===== WORLDWIDE LOCATION AUTOCOMPLETE (PHOTON / OSM) ===== */
+const cleanText = v => (v || '').trim();
+
+function getLocationDetails(properties) {
+    const p = properties || {};
+    const city = p.city || p.locality || p.municipality || p.name || p.district || p.county || '';
+    const district = p.district || p.county || '';
+    const state = p.state || p.province || '';
+    const country = p.country || '';
+
+    const unique = [];
+    [city, district, state, country].forEach(val => {
+        val = cleanText(val);
+        if (val && !unique.some(e => e.toLowerCase() === val.toLowerCase())) {
+            unique.push(val);
+        }
+    });
+
+    return {
+        city: cleanText(city),
+        district: cleanText(district),
+        state: cleanText(state),
+        country: cleanText(country),
+        display: unique.join(', ')
+    };
+}
+
+function getPlacePriority(feature) {
+    const p = feature.properties || {};
+    const type = (p.type || '').toLowerCase();
+    const osmKey = (p.osm_key || '').toLowerCase();
+    const osmValue = (p.osm_value || '').toLowerCase();
+
+    if (type === 'city' || osmValue === 'city') return 100;
+    if (type === 'town' || osmValue === 'town') return 90;
+    if (osmKey === 'place' && ['city', 'town', 'village'].includes(osmValue)) return 85;
+    if (type === 'village' || osmValue === 'village') return 80;
+    if (type === 'municipality' || osmValue === 'municipality') return 70;
+    return 0;
+}
+
+function validCoordinates(feature) {
+    const coords = feature.geometry?.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) return false;
+    const [lon, lat] = coords;
+    return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+}
+
+async function fetchLocations(query, signal) {
+    const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=15';
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error('Geocoding service unavailable');
+    const data = await response.json();
+
+    return (data.features || [])
+        .filter(validCoordinates)
+        .map(feature => ({ feature, priority: getPlacePriority(feature) }))
+        .filter(item => item.priority > 0)
+        .sort((a, b) => b.priority - a.priority)
+        .map(item => item.feature);
+}
+
+function attachLocationAutocomplete(inputEl, onSelect) {
+    const wrap = document.createElement('div');
+    wrap.className = 'loc-wrap';
+    inputEl.parentNode.insertBefore(wrap, inputEl);
+    wrap.appendChild(inputEl);
+    inputEl.setAttribute('autocomplete', 'off');
+
+    const statusBadge = document.createElement('div');
+    statusBadge.className = 'loc-meta';
+    statusBadge.hidden = true;
+
+    const listBox = document.createElement('div');
+    listBox.className = 'loc-suggestions';
+    listBox.setAttribute('role', 'listbox');
+    listBox.hidden = true;
+
+    wrap.append(statusBadge, listBox);
+
+    let timer = null;
+    let reqController = null;
+    let activeIndex = -1;
+    let currentItems = [];
+
+    const closeDropdown = () => {
+        listBox.hidden = true;
+        listBox.replaceChildren();
+        activeIndex = -1;
+        currentItems = [];
+    };
+
+    const setHighlight = idx => {
+        const nodes = listBox.querySelectorAll('.loc-item');
+        nodes.forEach((n, i) => n.classList.toggle('active', i === idx));
+        if (nodes[idx]) nodes[idx].scrollIntoView({ block: 'nearest' });
+    };
+
+    const chooseFeature = feature => {
+        const [lon, lat] = feature.geometry.coordinates;
+        const details = getLocationDetails(feature.properties);
+        const label = details.display || details.city || inputEl.value.trim();
+        const coords = {
+            name: label,
+            city: details.city,
+            state: details.state,
+            country: details.country,
+            lat: Number(lat.toFixed(6)),
+            lon: Number(lon.toFixed(6))
+        };
+
+        inputEl.value = label;
+        statusBadge.hidden = true;
+        closeDropdown();
+        onSelect(coords);
+    };
+
+    inputEl.addEventListener('input', () => {
+        onSelect(null);
+        clearTimeout(timer);
+        const q = inputEl.value.trim();
+
+        if (q.length < 2) {
+            statusBadge.hidden = true;
+            closeDropdown();
+            return;
+        }
+
+        statusBadge.hidden = false;
+        statusBadge.className = 'loc-meta searching';
+        statusBadge.textContent = 'Searching city...';
+
+        timer = setTimeout(async () => {
+            if (reqController) reqController.abort();
+            reqController = new AbortController();
+            try {
+                const results = await fetchLocations(q, reqController.signal);
+                if (inputEl.value.trim() !== q) return;
+
+                listBox.replaceChildren();
+                currentItems = results;
+                activeIndex = -1;
+
+                if (!results.length) {
+                    statusBadge.className = 'loc-meta warn';
+                    statusBadge.textContent = 'No city found. Try adding state or country.';
+                    const empty = document.createElement('div');
+                    empty.className = 'loc-empty';
+                    empty.textContent = 'No matching city or town found.';
+                    listBox.appendChild(empty);
+                    listBox.hidden = false;
+                    return;
+                }
+
+                statusBadge.hidden = true;
+                results.forEach((feature, idx) => {
+                    const p = feature.properties || {};
+                    const details = getLocationDetails(p);
+
+                    const row = document.createElement('div');
+                    row.className = 'loc-item';
+                    row.setAttribute('role', 'option');
+
+                    const info = document.createElement('div');
+                    const title = document.createElement('strong');
+                    title.textContent = details.city || p.name || 'Unknown';
+                    const sub = document.createElement('small');
+                    sub.textContent = details.display;
+                    info.append(title, sub);
+
+                    row.append(info);
+                    row.addEventListener('mousedown', e => {
+                        e.preventDefault();
+                        chooseFeature(feature);
+                    });
+                    row.addEventListener('mouseenter', () => {
+                        activeIndex = idx;
+                        setHighlight(idx);
+                    });
+                    listBox.appendChild(row);
+                });
+
+                listBox.hidden = false;
+            } catch (err) {
+                if (err.name !== 'AbortError') {
+                    statusBadge.className = 'loc-meta warn';
+                    statusBadge.textContent = 'Location search unavailable. Check connection.';
+                    closeDropdown();
+                }
+            }
+        }, 380);
+    });
+
+    inputEl.addEventListener('keydown', e => {
+        if (listBox.hidden || !currentItems.length) return;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            activeIndex = (activeIndex + 1) % currentItems.length;
+            setHighlight(activeIndex);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            activeIndex = (activeIndex - 1 + currentItems.length) % currentItems.length;
+            setHighlight(activeIndex);
+        } else if (e.key === 'Enter' && activeIndex >= 0) {
+            e.preventDefault();
+            chooseFeature(currentItems[activeIndex]);
+        } else if (e.key === 'Escape') {
+            closeDropdown();
+        }
+    });
+
+    document.addEventListener('click', e => {
+        if (!wrap.contains(e.target)) closeDropdown();
+    });
+}
 
 function chart(el, sign, lgSign, title) {
     el.innerHTML = '';
@@ -251,24 +413,16 @@ function chart(el, sign, lgSign, title) {
         const pl = Object.keys(sign).filter(k => sign[k] === i).map(k => PA[k]);
         if (i === lgSign) pl.unshift('ல');
         c.innerHTML = '<b>' + pl.join(' ') + '</b><i>' + RA[i] + '</i>';
-        el.appendChild(c)
+        el.appendChild(c);
     });
     const m = document.createElement('div');
     m.className = 'c mid';
     m.innerHTML = title;
-    el.appendChild(m)
+    el.appendChild(m);
 }
 
 const SL = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'],
-    EX = {
-        Sun: 0,
-        Moon: 1,
-        Mars: 9,
-        Mercury: 5,
-        Jupiter: 3,
-        Venus: 11,
-        Saturn: 6
-    };
+    EX = { Sun: 0, Moon: 1, Mars: 9, Mercury: 5, Jupiter: 3, Venus: 11, Saturn: 6 };
 
 function analyse(R) {
     const ls = Math.floor(R.lg / 30),
@@ -276,20 +430,14 @@ function analyse(R) {
         hs = {};
     for (const k in R.P) {
         sg[k] = Math.floor(R.P[k].l / 30);
-        hs[k] = (sg[k] - ls + 12) % 12 + 1
+        hs[k] = (sg[k] - ls + 12) % 12 + 1;
     }
     const lord = h => SL[(ls + h - 1) % 12],
         dig = k => EX[k] == null ? '' : sg[k] == EX[k] ? 'exalted' : sg[k] == (EX[k] + 6) % 12 ? 'debilitated' : SL[sg[k]] == k ? 'own sign' : '';
     const ms = sg.Moon,
         y = [],
         now = Date.now() / 864e5 + 2440587.5,
-        pk = {
-            Mars: 'Ruchaka',
-            Mercury: 'Bhadra',
-            Jupiter: 'Hamsa',
-            Venus: 'Malavya',
-            Saturn: 'Sasa'
-        };
+        pk = { Mars: 'Ruchaka', Mercury: 'Bhadra', Jupiter: 'Hamsa', Venus: 'Malavya', Saturn: 'Sasa' };
     if ((sg.Jupiter - ms + 12) % 12 % 3 == 0) y.push(['கஜகேசரி யோகம் / Gajakesari', 'Jupiter in a kendra from Moon: fame, wisdom, respect', 'Yes']);
     if (sg.Sun == sg.Mercury) y.push(['புத ஆதித்ய யோகம் / Budhaditya', 'Sun+Mercury together: intelligence, skill', 'Yes']);
     if (sg.Moon == sg.Mars) y.push(['சந்திர மங்கள யோகம் / Chandra-Mangala', 'Moon+Mars together: earning ability, boldness', 'Yes']);
@@ -311,26 +459,18 @@ function analyse(R) {
             const h = i + 1,
                 L = lord(h),
                 oc = Object.keys(R.P).filter(k => hs[k] == h);
-            return 'H' + h + ' ' + RAE[(ls + i) % 12] + ' lord ' + L + ' in H' + hs[L] + (oc.length ? ' [occupied by ' + oc.join(',') + ']' : '')
+            return 'H' + h + ' ' + RAE[(ls + i) % 12] + ' lord ' + L + ' in H' + hs[L] + (oc.length ? ' [occupied by ' + oc.join(',') + ']' : '');
         }).join('; ') +
         '.\nYogas/doshas found: ' + y.map(a => a[0]).join('; ') + '.';
-    return {
-        ls,
-        sg,
-        hs,
-        lord,
-        dig,
-        y,
-        ctx,
-        now
-    }
+    return { ls, sg, hs, lord, dig, y, ctx, now };
 }
 
 let SYS = '',
     ab = null,
     LAST = null,
     config = null,
-    submitted = {};
+    submitted = {},
+    selectedCoords = null;
 const controls = new Map();
 
 function loadConfig(x) {
@@ -339,6 +479,7 @@ function loadConfig(x) {
     config = x;
     SYS = x.system_prompt || x.prompt_config.system_prompt;
     controls.clear();
+    selectedCoords = null;
     $('dynamicFields').replaceChildren();
     $('report').style.display = 'none';
     $('domainTitle').textContent = x.general?.name || 'Astro Domain';
@@ -377,16 +518,13 @@ function loadConfig(x) {
             const hh = document.createElement('input'),
                 mm = document.createElement('input'),
                 ap = document.createElement('select');
-            for (const [v, min, max, ph] of [
-                [hh, 1, 12, 'HH'],
-                [mm, 0, 59, 'MM']
-            ]) {
+            for (const [v, min, max, ph] of [[hh, 1, 12, 'HH'], [mm, 0, 59, 'MM']]) {
                 v.type = 'number';
                 v.min = min;
                 v.max = max;
                 v.placeholder = ph;
                 v.required = !!f.required;
-                r.append(v)
+                r.append(v);
             }
             for (const v of ['AM', 'PM']) ap.add(new Option(v, v));
             r.append(ap);
@@ -407,7 +545,7 @@ function loadConfig(x) {
                 r.style.width = 'auto';
                 lab.style.cssText = 'border:1px solid #eadfce;padding:8px;border-radius:8px';
                 lab.append(r, document.createTextNode(' ' + o));
-                row.append(lab)
+                row.append(lab);
             }
             w.append(row);
             controls.set(f.key, () => row.querySelector(':checked')?.value || '');
@@ -422,30 +560,35 @@ function loadConfig(x) {
         else {
             n = document.createElement('input');
             n.type = ['date', 'time', 'number', 'email', 'tel', 'password', 'range', 'checkbox'].includes(f.type) ? f.type : 'text';
-            if (f.type === 'location') n.setAttribute('list', 'cl');
             if (f.type === 'file' || f.type === 'image') throw Error('File fields are not supported in this test.');
         }
         n.required = !!f.required;
         n.disabled = !!f.disabled;
         n.readOnly = !!f.readonly;
-        n.placeholder = f.placeholder || '';
+        n.placeholder = f.placeholder || (f.type === 'location' ? 'Search birth city (e.g. Thanjavur, Chennai, London)' : '');
         n.value = f.default || '';
         w.append(n);
+
+        if (f.type === 'location') {
+            attachLocationAutocomplete(n, coords => {
+                selectedCoords = coords;
+            });
+        }
+
         controls.set(f.key, () => n.disabled ? undefined : n.multiple ? Array.from(n.selectedOptions, o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
     }
     $('lang').replaceChildren();
-    const names = new Intl.DisplayNames(['en'], {
-        type: 'language'
-    });
+    const names = new Intl.DisplayNames(['en'], { type: 'language' });
     for (const code of x.general?.languages || [x.general?.language || 'ta']) $('lang').add(new Option(names.of(code), code));
 }
 
 function sections() {
     return config.topics_config.filter(t => t.enabled !== false).map(t => {
         const title = typeof t === 'string' ? t : t.title;
-        return [title, title]
+        return [title, title];
     });
 }
+
 async function llm(user, signal, languageCode = $('lang').value) {
     const context = JSON.parse(user);
     context.language_code = languageCode;
@@ -454,29 +597,21 @@ async function llm(user, signal, languageCode = $('lang').value) {
         credentials: 'same-origin',
         cache: 'no-store',
         signal,
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            csrf: boot.csrf,
-            context
-        })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csrf: boot.csrf, context })
     });
     const raw = await r.text();
-    let j; try { j = JSON.parse(raw); } catch { throw Error('Service temporarily unavailable.'); }
+    let j;
+    try { j = JSON.parse(raw); } catch { throw Error('Service temporarily unavailable.'); }
     if (!r.ok || !j.success) throw Error('Service temporarily unavailable.');
     return j.text;
 }
+
 async function runAll() {
-    const {
-        R,
-        A,
-        name,
-        gender,
-        ds
-    } = LAST;
+    const { R, A, name, gender, ds } = LAST;
     const S = sections();
-    const dataSnapshot = structuredClone(submitted), languageSnapshot = $('lang').selectedOptions[0]?.textContent, languageCodeSnapshot = $('lang').value;
+    const dataSnapshot = structuredClone(submitted),
+        languageCodeSnapshot = $('lang').value;
     const controller = new AbortController();
     ab = controller;
     const sig = controller.signal;
@@ -501,9 +636,8 @@ async function runAll() {
             panel.append(h, body);
             $('preds').append(panel);
             try {
-                const data = dataSnapshot;
                 const vars = {
-                    form_data: JSON.stringify(data),
+                    form_data: JSON.stringify(dataSnapshot),
                     calculated_data: facts,
                     selected_topic: S[i][0],
                     current_date: fd(A.now),
@@ -523,7 +657,11 @@ async function runAll() {
             $('ln').textContent = (i + 1) + ' / ' + S.length;
         }
     } finally {
-        if (ab === controller) { $('ld').style.display = 'none'; $('printReport').hidden = false; $('generate').disabled = false; }
+        if (ab === controller) {
+            $('ld').style.display = 'none';
+            $('printReport').hidden = false;
+            $('generate').disabled = false;
+        }
     }
 }
 $('stop').onclick = () => ab && ab.abort();
@@ -568,7 +706,7 @@ function render(R, name, place, date, time, gender) {
         ['Lagna', R.lg]
     ].concat(Object.keys(R.P).map(k => [k, R.P[k].l])).map(([k, l]) => {
         const n = nak(l);
-        return '<tr><td>' + (k === 'Lagna' ? 'லக்கினம்' : PT[k]) + (R.P[k] && R.P[k].r && k !== 'Rahu' && k !== 'Ketu' ? ' (வ)' : '') + '</td><td>' + dms(l) + '</td><td>' + RA[Math.floor(l / 30)] + '</td><td>' + (k === 'Lagna' ? 1 : A.hs[k]) + '</td><td>' + dms(l % 30) + '</td><td>' + NK[n.i] + '</td><td>' + n.pada + '</td><td>' + RA[Math.floor(l * 9 / 30) % 12] + '</td></tr>'
+        return '<tr><td>' + (k === 'Lagna' ? 'லக்கினம்' : PT[k]) + (R.P[k] && R.P[k].r && k !== 'Rahu' && k !== 'Ketu' ? ' (வ)' : '') + '</td><td>' + dms(l) + '</td><td>' + RA[Math.floor(l / 30)] + '</td><td>' + (k === 'Lagna' ? 1 : A.hs[k]) + '</td><td>' + dms(l % 30) + '</td><td>' + NK[n.i] + '</td><td>' + n.pada + '</td><td>' + RA[Math.floor(l * 9 / 30) % 12] + '</td></tr>';
     }).join('');
     $('refnote').textContent = '(வ) = வக்ரம் / retrograde. Rahu = mean node. Houses are whole-sign from Lagna.';
     $('yg').innerHTML = '<tr><th>Yoga / Dosha</th><th>Reason</th><th>Type</th></tr>' + A.y.map(a => '<tr><td>' + a[0] + '</td><td>' + a[1] + '</td><td>' + a[2] + '</td></tr>').join('');
@@ -578,21 +716,13 @@ function render(R, name, place, date, time, gender) {
     $('cvn').textContent = name;
     $('report').style.display = 'block';
     $('printReport').hidden = true;
-    $('report').scrollIntoView({
-        behavior: 'smooth'
-    });
-    LAST = {
-        R,
-        A,
-        name,
-        gender,
-        ds
-    };
+    $('report').scrollIntoView({ behavior: 'smooth' });
+    LAST = { R, A, name, gender, ds };
     $('generate').disabled = true;
-    runAll()
+    runAll();
 }
 
-$('f').onsubmit = e => {
+$('f').onsubmit = async e => {
     e.preventDefault();
     try {
         if (!config) throw Error('Select a saved domain first');
@@ -600,22 +730,41 @@ $('f').onsubmit = e => {
         submitted = Object.fromEntries([...controls].map(([k, get]) => [k, get()]));
         const get = (mapping, keys, type) => {
             const f = config.form_config.find(f => f.mapping === mapping) || config.form_config.find(f => keys.includes(f.key)) || config.form_config.find(f => f.type === type);
-            return f ? submitted[f.key] : ''
+            return f ? submitted[f.key] : '';
         };
         const name = get('person.name', ['name', 'full_name'], 'text') || 'Customer',
             date = get('birth.date', ['dob', 'birth_date'], 'date'),
             time = get('birth.time', ['birth_time', 'time'], 'time'),
             place = get('birth.place', ['birth_place', 'place'], 'location');
         if (!date || !time || !place) throw Error('Birth date, time and place are required.');
-        const ll = CITY[String(place).trim().toLowerCase()];
-        if (!ll) throw Error('Select a city from the suggestions.');
-        const [y, m, d] = date.split('-').map(Number), [hh, mm, ss = 0] = time.split(':').map(Number);
+
+        if (!selectedCoords) {
+            $('err').textContent = 'Resolving birth place...';
+            const results = await fetchLocations(String(place).trim());
+            if (!results.length) throw Error('Select a valid city from the suggestions.');
+            const [lon, lat] = results[0].geometry.coordinates;
+            const details = getLocationDetails(results[0].properties);
+            selectedCoords = {
+                name: details.display || String(place).trim(),
+                lat: Number(lat.toFixed(6)),
+                lon: Number(lon.toFixed(6))
+            };
+        }
+
+        submitted.birth_coordinates = {
+            latitude: selectedCoords.lat,
+            longitude: selectedCoords.lon
+        };
+
+        const [y, m, d] = date.split('-').map(Number),
+            [hh, mm, ss = 0] = time.split(':').map(Number);
         $('err').textContent = '';
-        render(compute(y, m, d, hh, mm, ss, 5.5, ...ll), name, place, date, time, submitted.gender || '');
+        render(compute(y, m, d, hh, mm, ss, 5.5, selectedCoords.lat, selectedCoords.lon), name, selectedCoords.name, date, time, submitted.gender || '');
     } catch (e) {
-        $('err').textContent = e.message
+        $('err').textContent = e.message;
     }
 };
+
 try {
     const saved = boot.config;
     if (saved) loadConfig(saved);
