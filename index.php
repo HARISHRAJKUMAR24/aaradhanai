@@ -1,4 +1,3 @@
-sample design without calling db backkednd ok 
 <?php
 require_once __DIR__ . '/config/autoload.php';
 $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 ORDER BY id DESC')->fetchAll();

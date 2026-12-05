@@ -27,12 +27,14 @@ $favicon  = !empty($siteData['settings']['favicon_image'])
     <?php wb_section('announcement'); ?>
 
     <div class="wb-wrap">
+        <?php wb_section('about'); ?>
         <?php wb_section('header'); ?>
         <?php wb_section('hero'); ?>
         <?php wb_section('services'); ?>
         <?php wb_section('steps'); ?>
         <?php wb_section('contact'); ?>
         <?php wb_section('footer'); ?>
+        <?php wb_section('about'); ?>
     </div>
 </body>
 
