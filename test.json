@@ -1,0 +1,36 @@
+{
+    "version": 1,
+    "type": "hero",
+    "title": "3D Astrology Hero",
+    "layout": "stack",
+    "content": {
+        "heading": "Discover your personal horoscope.",
+        "subtitle": "TRADITIONAL VEDIC ASTROLOGY",
+        "body": "Explore your birth chart and traditional astrological interpretations, in your preferred language.",
+        "buttonText": "Explore predictions →",
+        "buttonUrl": "/#services",
+        "menu": false
+    },
+    "design": {
+        "background": "#efe6d5",
+        "textColor": "#49321f",
+        "accentColor": "#c69a48",
+        "fontFamily": "Georgia",
+        "fontSize": 58,
+        "padding": 48,
+        "radius": 24,
+        "logoSize": 44,
+        "align": "left",
+        "animation": "rise"
+    },
+    "responsive": {
+        "mobileFontSize": 32,
+        "mobilePadding": 24,
+        "hideMobileButton": false
+    },
+    "custom": {
+        "html": "<div class=\"orbit-art\"><div class=\"orbit-middle\"><div class=\"orbit-inner\"><span>✧</span></div></div></div>",
+        "css": "& { border: 1px solid #e4d5b9; margin: 16px; } .section-copy { display: flex; flex-direction: column; align-items: flex-start; } .section-copy small { color: #8a612e; font-size: 11px; font-weight: 700; letter-spacing: 2px; } .heading { font-weight: 400; line-height: 1.15; margin-top: 14px; max-width: 650px; } .section-copy p { color: #887b70; font-size: 16px; line-height: 1.7; max-width: 550px; } .action { background-color: #50151f; color: #f2d99d; border-color: #50151f; border-radius: 10px; padding: 14px 28px; font-size: 14px; font-weight: 700; margin-top: 18px; } .orbit-art { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 260px; height: 260px; border: 1px solid #b99760; border-radius: 50%; margin: 24px auto; } .orbit-middle { display: flex; align-items: center; justify-content: center; width: 80%; height: 80%; border: 1px solid #b99760; border-radius: 50%; } .orbit-inner { display: flex; align-items: center; justify-content: center; width: 75%; height: 75%; border: 1px solid #b99760; border-radius: 50%; } .orbit-inner span { font-size: 90px; color: #a77a3c; line-height: 1; }"
+    },
+    "visible": true
+}
