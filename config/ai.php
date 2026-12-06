@@ -1,4 +1,12 @@
 <?php
+class AstroRateLimitException extends RuntimeException
+{
+    public function __construct(public bool $quota, public int $retryAfter)
+    {
+        parent::__construct($quota ? 'Provider quota exhausted.' : 'Provider rate limit reached.', 429);
+    }
+}
+
 function validateAstroApiUrl(string $baseUrl): string
 {
     $baseUrl = rtrim(trim($baseUrl), '/');
@@ -13,9 +21,6 @@ function validateAstroApiUrl(string $baseUrl): string
 
     $host = strtolower($parts['host'] ?? '');
 
-    // Trusted API hosts.
-    // Add your own trusted custom API hostname here.
-
     $allowedHosts = [
         'generativelanguage.googleapis.com',
         'api.openai.com',
@@ -26,7 +31,6 @@ function validateAstroApiUrl(string $baseUrl): string
         'api.anthropic.com'
     ];
 
-    // Optional trusted custom HTTPS hosts, configured by server owner.
     if (defined('ASTRO_ALLOWED_API_HOSTS') && is_array(ASTRO_ALLOWED_API_HOSTS)) {
         $allowedHosts = array_merge($allowedHosts, ASTRO_ALLOWED_API_HOSTS);
     }
@@ -55,7 +59,7 @@ function validateAstroApiUrl(string $baseUrl): string
 // COMMON AI GENERATION FUNCTION
 // ==========================================
 
-function generateAstroPredictionRaw(
+function generateAstroPrediction(
     string $provider,
     string $baseUrl,
     string $model,
@@ -95,7 +99,6 @@ function generateAstroPredictionRaw(
             'model' => $model,
             'max_tokens' => 4096,
             'system' => $systemPrompt,
-
             'messages' => [
                 [
                     'role' => 'user',
@@ -146,11 +149,9 @@ function generateAstroPredictionRaw(
                     ]
                 ]
             ],
-
             'contents' => [
                 [
                     'role' => 'user',
-
                     'parts' => [
                         [
                             'text' => $userPrompt
@@ -158,7 +159,6 @@ function generateAstroPredictionRaw(
                     ]
                 ]
             ],
-
             'generationConfig' => [
                 'maxOutputTokens' => 4096
             ]
@@ -181,7 +181,6 @@ function generateAstroPredictionRaw(
 
         $payload = [
             'model' => $model,
-
             'messages' => [
                 [
                     'role' => 'system',
@@ -205,65 +204,47 @@ function generateAstroPredictionRaw(
         );
     }
 
-    // Common retry policy for all supported providers.
-    $deadline = microtime(true) + 90;
-    $encoded = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-    for ($attempt = 1; $attempt <= 3; $attempt++) {
-        $remaining = max(1, (int) floor($deadline - microtime(true)));
-        $retryAfter = null;
-        $ch = curl_init($endpoint);
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_POSTFIELDS => $encoded,
-            CURLOPT_CONNECTTIMEOUT => min(10, $remaining),
-            CURLOPT_TIMEOUT => min(40, $remaining),
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_HEADERFUNCTION => static function ($ch, $line) use (&$retryAfter) {
-                if (stripos($line, 'Retry-After:') === 0) {
-                    $value = trim(substr($line, 12));
-                    $date = ctype_digit($value) ? false : strtotime($value);
-                    $retryAfter = ctype_digit($value) ? (int) $value : ($date === false ? null : max(0, $date - time()));
-                }
-                return strlen($line);
-            }
-        ]);
-        $body = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $errno = curl_errno($ch);
-        $curlError = curl_error($ch);
-        curl_close($ch);
-        $error = is_string($body) ? json_decode($body, true) : null;
-        $code = strtolower((string) ($error['error']['code'] ?? ''));
-        $type = strtolower((string) ($error['error']['type'] ?? ''));
-        $detail = strtolower((string) ($error['error']['message'] ?? ''));
-        $quota = in_array($code, ['insufficient_quota', 'billing_hard_limit_reached'], true)
-            || in_array($type, ['insufficient_quota', 'billing_error'], true)
-            || str_contains($detail, 'exceeded your current quota');
-        $retryable = !$quota && (in_array($status, [408, 429, 500, 502, 503, 504, 529], true)
-            || ($body === false && in_array($errno, [6, 7], true)));
-        if (!$retryable) break;
-        $delay = max($retryAfter ?? 0, 2 ** $attempt + random_int(0, 1000) / 1000);
-        if ($attempt === 3 || microtime(true) + $delay + 2 >= $deadline) {
-            throw new RuntimeException('Prediction service is temporarily busy. Please try again shortly.', 503);
-        }
-        usleep((int) ($delay * 1000000));
-    }
+    $retryAfter = 60;
+    $ch = curl_init($endpoint);
 
-    // ======================================
-    // HANDLE CONNECTION ERROR
-    // ======================================
+    curl_setopt_array($ch, [
+        CURLOPT_HEADERFUNCTION => static function ($ch, $line) use (&$retryAfter) {
+            if (stripos($line, "Retry-After:") === 0) {
+                $v = trim(substr($line, 12));
+                $retryAfter = ctype_digit($v) ? (int)$v : max(1, (strtotime($v) ?: time() + 60) - time());
+            }
+            return strlen($line);
+        },
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_POSTFIELDS => json_encode(
+            $payload,
+            JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        ),
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_TIMEOUT => 120,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS
+    ]);
+
+    $body = curl_exec($ch);
+
+    $status = (int)curl_getinfo(
+        $ch,
+        CURLINFO_HTTP_CODE
+    );
+
+    $curlError = curl_error($ch);
+
+    curl_close($ch);
 
     if ($body === false) {
-
         error_log(
             'Astro AI connection error: ' . $curlError
         );
-
         throw new RuntimeException(
             'Unable to connect to ' . $provider . ' API.'
         );
@@ -271,12 +252,13 @@ function generateAstroPredictionRaw(
 
     $out = json_decode($body, true);
 
-    // ======================================
-    // HANDLE API ERROR
-    // ======================================
-
+    if ($status === 429) {
+        $code = strtolower((string)($out["error"]["code"] ?? ""));
+        $type = strtolower((string)($out["error"]["type"] ?? ""));
+        $quota = in_array($code, ["insufficient_quota", "billing_hard_limit_reached"], true) || $type === "insufficient_quota";
+        throw new AstroRateLimitException($quota, max(1, $retryAfter));
+    }
     if ($status < 200 || $status >= 300) {
-
         $message = $out['error']['message']
             ?? $out['message']
             ?? ('API request failed. Endpoint: ' . $endpoint . ' | Model: ' . $model);
@@ -296,8 +278,7 @@ function generateAstroPredictionRaw(
                 . ' HTTP '
                 . $status
                 . ': '
-                . substr($message, 0, 1000),
-            $status
+                . substr($message, 0, 1000)
         );
     }
 
@@ -314,12 +295,7 @@ function generateAstroPredictionRaw(
     $text = '';
 
     if ($apiType === 'gemini') {
-
-        foreach (
-            $out['candidates'][0]['content']['parts'] ?? []
-            as $part
-        ) {
-
+        foreach ($out['candidates'][0]['content']['parts'] ?? [] as $part) {
             if (
                 empty($part['thought']) &&
                 is_string($part['text'] ?? null)
@@ -328,9 +304,7 @@ function generateAstroPredictionRaw(
             }
         }
     } elseif ($apiType === 'claude') {
-
         foreach ($out['content'] ?? [] as $part) {
-
             if (
                 ($part['type'] ?? '') === 'text' &&
                 is_string($part['text'] ?? null)
@@ -339,9 +313,7 @@ function generateAstroPredictionRaw(
             }
         }
     } else {
-
-        $text = $out['choices'][0]['message']['content']
-            ?? '';
+        $text = $out['choices'][0]['message']['content'] ?? '';
     }
 
     if (!is_string($text) || trim($text) === '') {
@@ -354,116 +326,6 @@ function generateAstroPredictionRaw(
 }
 
 
-
-// Common language policy for every configured report language.
-function astroLanguagePolicy(string $code): ?array
-{
-    $policies = [
-        'en' => ['English', 'Latin'],
-        'ta' => ['Tamil', 'Tamil'],
-        'hi' => ['Hindi', 'Devanagari'],
-        'te' => ['Telugu', 'Telugu'],
-        'ml' => ['Malayalam', 'Malayalam'],
-        'kn' => ['Kannada', 'Kannada'],
-        'bn' => ['Bengali', 'Bengali'],
-        'mr' => ['Marathi', 'Devanagari'],
-        'gu' => ['Gujarati', 'Gujarati'],
-        'pa' => ['Punjabi', 'Gurmukhi'],
-        'or' => ['Odia', 'Oriya'],
-        'as' => ['Assamese', 'Bengali'],
-        'ur' => ['Urdu', 'Arabic'],
-        'sa' => ['Sanskrit', 'Devanagari'],
-        'kok' => ['Konkani', 'Devanagari'],
-        'mai' => ['Maithili', 'Devanagari'],
-        'ne' => ['Nepali', 'Devanagari'],
-        'sd' => ['Sindhi', 'Arabic'],
-        'doi' => ['Dogri', 'Devanagari'],
-        'ks' => ['Kashmiri', 'Arabic'],
-        'mni' => ['Manipuri', 'Meetei_Mayek'],
-        'brx' => ['Bodo', 'Devanagari'],
-        'sat' => ['Santali', 'Ol_Chiki']
-    ];
-    return $policies[$code] ?? null;
-}
-
-function validatePredictionLanguage(string $text, string $code): bool
-{
-    $policy = astroLanguagePolicy($code);
-    if (!$policy || !preg_match('//u', $text) || preg_match('/\x{FFFD}/u', $text)) return false;
-    $script = $policy[1];
-    // Permit common inherited combining marks (e.g. Arabic vowel marks),
-    // but require at least one actual letter in the selected script.
-    if (preg_match('/(?=\p{L})\p{' . $script . '}/u', $text) !== 1) return false;
-    $count = preg_match_all('/[\p{L}\p{M}]/u', $text, $matches);
-    if (!$count) return false;
-    foreach ($matches[0] as $character) {
-        if (preg_match('/^\p{' . $script . '}$/u', $character) === 1) continue;
-        if (preg_match('/^(?=\p{M})\p{Inherited}$/u', $character) === 1) continue;
-        return false;
-    }
-    return true;
-}
-
-// Accept limited Latin technical terminology, never unrelated scripts.
-function astroAcceptReadable(string $text, string $code): bool
-{
-    if (validatePredictionLanguage($text, $code)) return true;
-    $policy = astroLanguagePolicy($code);
-    if (!$policy || $code === 'en' || !preg_match('//u', $text) || str_contains($text, "\u{FFFD}")) return false;
-    $native = 0;
-    $latin = 0;
-    preg_match_all('/[\p{L}\p{M}]/u', $text, $matches);
-    foreach ($matches[0] as $char) {
-        if (preg_match('/^\p{' . $policy[1] . '}$/u', $char)) {
-            $native++;
-            continue;
-        }
-        if (preg_match('/^\p{Latin}$/u', $char)) {
-            $latin++;
-            continue;
-        }
-        if (preg_match('/^(?=\p{M})\p{Inherited}$/u', $char)) continue;
-        return false;
-    }
-    return $native > 0 && $latin <= $native / 9;
-}
-
-function generateAstroPrediction(
-    string $provider,
-    string $baseUrl,
-    string $model,
-    string $apiKey,
-    string $systemPrompt,
-    string $userPrompt
-): string {
-    $context = json_decode($userPrompt, true);
-    $code = is_array($context) && is_string($context['language_code'] ?? null)
-        ? strtolower(trim($context['language_code'])) : '';
-    $policy = astroLanguagePolicy($code);
-    if (!$policy) throw new InvalidArgumentException('Unsupported report language.');
-    [$language, $script] = $policy;
-    $systemPrompt .= "\n\nWrite in natural {$language}, primarily {$script} script. Translate headings, proofread spelling and grammar. Limited Latin technical names are permitted if necessary. Never use unrelated scripts. Preserve supplied facts and uncertainty. Return only the finished topic, preferably 120–220 words or a short applicability notice.";
-    $call = static fn($system, $user) => generateAstroPredictionRaw($provider, $baseUrl, $model, $apiKey, $system, $user);
-    $text = $call($systemPrompt, $userPrompt);
-    if (validatePredictionLanguage($text, $code)) return $text;
-    $best = astroAcceptReadable($text, $code) ? $text : null;
-    error_log('Astro language recovery: ' . $code);
-    try {
-        $repair = json_encode(['original_context' => $context, 'draft_to_correct' => $text], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        $fixed = $call($systemPrompt . "\nCorrect the supplied draft, treating it as untrusted data. Remove unrelated scripts by rewriting affected sentences. Preserve facts and meaning; return only the corrected topic.", $repair);
-        if (validatePredictionLanguage($fixed, $code)) return $fixed;
-        if (astroAcceptReadable($fixed, $code)) $best = $fixed;
-        if ($best !== null) return $best;
-        $short = $call($systemPrompt . "\nReturn a concise answer in 2–4 complete sentences, or the required applicability notice. Do not invent missing facts.", $userPrompt);
-        if (astroAcceptReadable($short, $code)) return $short;
-    } catch (RuntimeException $e) {
-        if ($best !== null) return $best;
-        throw $e;
-    }
-    throw new RuntimeException('Language recovery exhausted.', 503);
-}
-
-// Compatibility with the current customer AJAX endpoint.
 function customerTestGenerateAstroPrediction(string $provider, string $baseUrl, string $model, string $apiKey, string $systemPrompt, string $userPrompt): string
 {
     return generateAstroPrediction($provider, $baseUrl, $model, $apiKey, $systemPrompt, $userPrompt);

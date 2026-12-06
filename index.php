@@ -2,7 +2,7 @@
 require_once __DIR__ . '/config/autoload.php';
 require_once __DIR__ . '/config/functions.php';
 $siteName = trim((string) getSiteSetting('site_name', '')) ?: 'Astrology';
-$rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 ORDER BY id DESC')->fetchAll();
+$rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 AND publish_status='published' ORDER BY id DESC")->fetchAll();
 
 ?>
 <!doctype html>

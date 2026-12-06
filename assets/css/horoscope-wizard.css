@@ -1,0 +1,594 @@
+/* Scoped customer form: saved DB design wins over storefront defaults. */
+.birth-layout:has(.astro-wizard-panel) {
+    width: 100%;
+    max-width: 1100px;
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr)
+}
+
+.birth-layout:has(.astro-wizard-panel) .guide {
+    display: none
+}
+
+.panel.astro-db-panel {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    background: var(--astro-bg);
+    color: var(--astro-text);
+    border-color: var(--astro-border);
+    border-radius: var(--astro-radius);
+    padding: var(--astro-padding);
+    font-family: var(--astro-font), sans-serif;
+    font-size: var(--astro-size)
+}
+
+.astro-db-form,
+.astro-db-form * {
+    box-sizing: border-box
+}
+
+.astro-db-form [hidden] {
+    display: none !important
+}
+
+.astro-db-form #dynamicFields {
+    display: grid;
+    grid-template-columns: repeat(var(--astro-desktop), minmax(0, 1fr));
+    gap: var(--astro-gap);
+    margin: 20px 0;
+    background: transparent;
+    color: inherit
+}
+
+.astro-db-form #dynamicFields.wizard {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 720px;
+    margin: 24px auto;
+    text-align: center
+}
+
+.astro-db-form .astro-field {
+    min-width: 0
+}
+
+.astro-db-form .astro-question {
+    display: block;
+    font-size: var(--astro-size);
+    font-weight: 700;
+    color: inherit;
+    margin: 0 0 12px;
+    line-height: 1.5
+}
+
+.astro-db-form.astro-wizard .astro-question {
+    font-size: clamp(20px, 4vw, 32px);
+    margin: 0 0 24px;
+    text-align: center;
+    overflow-wrap: anywhere
+}
+
+.astro-db-form input:not([type=radio]):not([type=checkbox]),
+.astro-db-form select,
+.astro-db-form textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--astro-height);
+    border: 1px solid var(--astro-border);
+    border-radius: var(--astro-radius);
+    font: inherit;
+    color: var(--astro-text);
+    background: #fff;
+    padding: 10px 12px;
+    box-shadow: none
+}
+
+.astro-db-form input[type=checkbox],
+.astro-db-form input[type=radio] {
+    width: auto;
+    min-height: 0;
+    accent-color: var(--astro-primary);
+    margin: 0
+}
+
+.astro-db-form #wizardProgress {
+    text-align: center;
+    margin: 24px 0;
+    color: var(--astro-primary)
+}
+
+.astro-db-form #wizardProgress .pb {
+    display: block;
+    position: relative;
+    height: 8px;
+    width: 100%;
+    background: #e9e0d2;
+    border: 0;
+    border-radius: 20px;
+    overflow: hidden;
+    margin: 12px 0;
+    box-shadow: none
+}
+
+.astro-db-form #wizardBar {
+    display: block;
+    position: static;
+    height: 100%;
+    max-width: 100%;
+    background: linear-gradient(90deg, #e8b65d, var(--astro-primary));
+    border-radius: inherit;
+    transition: width .3s
+}
+
+.astro-db-form .row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px
+}
+
+.astro-db-form .row .btn {
+    width: auto;
+    flex: 0 0 auto;
+    min-width: 110px;
+    min-height: var(--astro-height);
+    border-radius: 999px;
+    background: var(--astro-primary);
+    color: #fff;
+    border: 1px solid var(--astro-primary);
+    font: inherit;
+    font-weight: 700;
+    padding: 10px 24px;
+    box-shadow: none
+}
+
+.astro-db-form .row .btn.s {
+    background: #fff;
+    color: var(--astro-text);
+    border-color: var(--astro-border)
+}
+
+.astro-db-form .row .note {
+    flex: 0 1 auto
+}
+
+.astro-db-form .choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--astro-gap)
+}
+
+.astro-db-form .choice-card {
+    display: block;
+    position: relative;
+    border: 1px solid var(--astro-border);
+    border-radius: var(--astro-radius);
+    padding: 18px;
+    text-align: center;
+    background: #fff;
+    color: inherit;
+    cursor: pointer;
+    overflow-wrap: anywhere
+}
+
+.astro-db-form .choice-card:has(input:checked) {
+    border-color: var(--astro-primary);
+    outline: 1px solid var(--astro-primary);
+    background: #fff3dd
+}
+
+.astro-db-form .choice-card input {
+    position: absolute;
+    top: 8px;
+    left: 8px
+}
+
+.astro-db-form .choice-icon {
+    display: block;
+    font-size: 28px;
+    background: #ffce80;
+    border-radius: 50%;
+    width: 52px;
+    height: 52px;
+    line-height: 52px;
+    margin: 0 auto 10px
+}
+
+.astro-db-form .astro-unknown {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: var(--astro-size);
+    margin: 20px 0;
+    cursor: pointer
+}
+
+.astro-db-form .approx-box {
+    padding: 14px;
+    border-radius: var(--astro-radius);
+    background: #fff7e8;
+    margin-top: 12px
+}
+
+.astro-db-form .astro-field>.note {
+    margin: 12px 0 0;
+    text-align: start
+}
+
+@media(max-width:900px) {
+    .astro-db-form #dynamicFields:not(.wizard) {
+        grid-template-columns: repeat(var(--astro-tablet), minmax(0, 1fr))
+    }
+}
+
+@media(max-width:600px) {
+    .panel.astro-db-panel {
+        padding: min(var(--astro-padding), 18px)
+    }
+
+    .astro-db-form #dynamicFields:not(.wizard) {
+        grid-template-columns: repeat(var(--astro-mobile), minmax(0, 1fr))
+    }
+
+    .astro-db-form .row .note {
+        flex-basis: 100%;
+        text-align: center
+    }
+
+    .astro-db-form .row .btn {
+        min-width: 0;
+        padding: 10px 16px
+    }
+
+    .astro-db-form .choice-card {
+        padding: 18px 8px
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .astro-db-form #wizardBar {
+        transition: none
+    }
+}
+
+@media print {
+    .astro-db-panel {
+        display: none !important
+    }
+}
+
+/* Match the working admin test layout; isolate storefront rules. */
+body .wrap:has(.astro-wizard-panel) {
+    width: min(1080px, 94%);
+    max-width: none;
+}
+
+body .birth-layout:has(.astro-wizard-panel) {
+    max-width: 1080px;
+}
+
+body .panel.astro-db-panel {
+    background: #fff;
+}
+
+body #f.astro-db-form #dynamicFields.wizard {
+    background: var(--astro-bg);
+    color: var(--astro-text);
+}
+
+body #f.astro-db-form #wizardProgress .pb {
+    display: block;
+    height: 8px;
+    padding: 0;
+}
+
+body #f.astro-db-form #wizardBar {
+    display: block;
+    height: 100%;
+    min-height: 8px;
+    background: linear-gradient(90deg, #e8b65d, var(--astro-primary));
+}
+
+body #f.astro-db-form .choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body #f.astro-db-form .row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+body #f.astro-db-form .row>.btn {
+    width: auto;
+    flex: 0 0 auto;
+    background: var(--astro-primary);
+    color: white;
+    border-radius: 30px;
+}
+
+body #f.astro-db-form .row>.btn.s {
+    background: white;
+    color: var(--astro-text);
+}
+
+body #f.astro-db-form [hidden] {
+    display: none !important;
+}
+
+@media(max-width:420px) {
+    body #f.astro-db-form .choice-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Premium wizard layout, scoped to prediction form only. */
+body .panel.astro-wizard-panel {
+    background: #fff;
+    max-width: 850px;
+    margin: auto;
+    box-shadow: 0 12px 45px #57320c0a;
+}
+
+#f.astro-wizard {
+    position: relative;
+    padding-top: 52px;
+}
+
+#f.astro-wizard>h2,
+#f.astro-wizard>#domainDesc,
+.astro-wizard-panel>.eyebrow {
+    display: none !important;
+}
+
+#f.astro-wizard #wizardBack {
+    position: absolute;
+    top: 0;
+    left: 0;
+    min-height: 34px;
+    min-width: 80px;
+    padding: 6px 16px;
+    font-size: 13px;
+}
+
+#f.astro-wizard #wizardProgress {
+    margin: 0 auto 36px;
+    max-width: 720px;
+}
+
+#f.astro-wizard #wizardProgress .pb {
+    height: 6px;
+}
+
+#f.astro-wizard #dynamicFields.wizard {
+    background: transparent;
+    min-height: 180px;
+    max-width: 680px;
+}
+
+#f.astro-wizard .astro-question,
+.premium-languages h2 {
+    font-size: clamp(23px, 4vw, 36px);
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: -.025em;
+    text-align: center;
+    margin: 0 0 28px;
+    color: var(--astro-text);
+}
+
+#f.astro-wizard .choice-card,
+.premium-language-grid button {
+    background: white;
+    border: 1px solid var(--astro-border);
+    border-radius: var(--astro-radius);
+    box-shadow: 0 6px 18px #8c53100b;
+    min-height: 76px;
+    padding: 18px;
+    color: var(--astro-text);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#f.astro-wizard .choice-card:has(input:checked) {
+    background: linear-gradient(135deg, #fff, #fff3df);
+    border-color: var(--astro-primary);
+}
+
+#f.astro-wizard .choice-card input {
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+#f.astro-wizard .choice-card:focus-within {
+    outline: 2px solid var(--astro-primary);
+    outline-offset: 3px;
+}
+
+#f.astro-wizard .choice-icon {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(#ffd58c, #ffb348);
+    color: #713f12;
+}
+
+#f.astro-wizard .row .btn:not(.s) {
+    background: linear-gradient(#ffd080, #f6a52e);
+    color: #422006;
+    border: 1px solid #efb457;
+    min-width: 180px;
+    box-shadow: 0 8px 20px #c77c2630;
+}
+
+#f.astro-wizard .row {
+    margin: 30px 0 12px;
+}
+
+.premium-language-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-width: 500px;
+    margin: auto;
+}
+
+.premium-language-grid button:hover,
+.premium-language-grid button:focus-visible {
+    border-color: var(--astro-primary);
+    background: #fff7e8;
+}
+
+.premium-date-confirm {
+    margin: 18px 0;
+    padding: 20px;
+    background: #fff8e9;
+    border: 1px solid #e7c58e;
+    border-radius: var(--astro-radius);
+    text-align: center;
+}
+
+.premium-date-confirm strong,
+.premium-date-confirm b {
+    display: block;
+    margin-bottom: 8px;
+}
+
+.premium-date-confirm strong {
+    font-size: 12px;
+    color: var(--astro-primary);
+    letter-spacing: .04em;
+}
+
+.premium-date-confirm button {
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    color: var(--astro-primary);
+    cursor: pointer;
+    font: inherit;
+}
+
+#f.astro-wizard .approx-box .choice-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    padding: 12px;
+    font-size: 13px;
+}
+
+#f.astro-wizard .approx-box .choice-icon {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    margin: 0;
+}
+
+@media(max-width:480px) {
+    #f.astro-wizard .approx-box .choice-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #f.astro-wizard .choice-card {
+        padding: 12px;
+    }
+
+    .premium-language-grid button {
+        padding: 12px;
+    }
+}
+
+/* Multilingual birthplace suggestions */
+#f .loc-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    text-align: start;
+}
+
+#f .loc-suggestions {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    max-height: 300px;
+    overflow-y: auto;
+    z-index: 1000;
+    background: #fff;
+    border: 1px solid var(--astro-border, #dfcfb6);
+    border-radius: 12px;
+    box-shadow: 0 12px 30px #49321f20;
+}
+
+#f .loc-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    cursor: pointer;
+    text-align: start;
+}
+
+#f .loc-item:hover,
+#f .loc-item.active {
+    background: #fff3df;
+}
+
+#f .loc-item div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#f .loc-pin {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    padding: 8px;
+    border-radius: 50%;
+    background: #fff0d6;
+    fill: none;
+    stroke: var(--astro-primary, #b45309);
+    stroke-width: 1.7;
+}
+
+#f .loc-meta.confirmed {
+    color: #15803d;
+}
+
+.location-credit {
+    font-size: 11px;
+    line-height: 1.6;
+    text-align: center;
+    margin: 8px 0;
+    color: inherit;
+}
+
+.location-credit a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+#f .loc-suggestions[hidden],
+#f .loc-meta[hidden] {
+    display: none !important;
+}
+
+#f,
+#f #dynamicFields,
+#f .astro-field,
+.astro-db-panel {
+    overflow: visible;
+}
+
+@media(max-width:600px) {
+    #f .loc-suggestions {
+        max-height: 240px;
+    }
+}

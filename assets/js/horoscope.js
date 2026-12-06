@@ -188,11 +188,11 @@ const HOME = [
 ];
 
 /* ===== WORLDWIDE LOCATION AUTOCOMPLETE (PHOTON / OSM) ===== */
-const cleanText = v => (v || '').trim();
+const cleanText = v => String(v ?? '').trim();
 
 function getLocationDetails(properties) {
     const p = properties || {};
-    const city = p.city || p.locality || p.municipality || p.name || p.district || p.county || '';
+    const city = p.name || p.city || p.locality || p.municipality || p.district || p.county || '';
     const district = p.district || p.county || '';
     const state = p.state || p.province || '';
     const country = p.country || '';
@@ -216,37 +216,77 @@ function getLocationDetails(properties) {
 
 function getPlacePriority(feature) {
     const p = feature.properties || {};
-    const type = (p.type || '').toLowerCase();
-    const osmKey = (p.osm_key || '').toLowerCase();
-    const osmValue = (p.osm_value || '').toLowerCase();
-
-    if (type === 'city' || osmValue === 'city') return 100;
-    if (type === 'town' || osmValue === 'town') return 90;
-    if (osmKey === 'place' && ['city', 'town', 'village'].includes(osmValue)) return 85;
-    if (type === 'village' || osmValue === 'village') return 80;
-    if (type === 'municipality' || osmValue === 'municipality') return 70;
-    return 0;
+    const ranks = {city:100,town:95,village:90,municipality:85,hamlet:80,locality:75,suburb:70,district:65,county:60,neighbourhood:55,isolated_dwelling:50};
+    return Math.max(ranks[p.type] || 0, ranks[p.osm_value] || 0, ranks[p.layer] || 0);
 }
-
 function validCoordinates(feature) {
-    const coords = feature.geometry?.coordinates;
-    if (!Array.isArray(coords) || coords.length < 2) return false;
-    const [lon, lat] = coords;
-    return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+    const c = feature.geometry?.coordinates;
+    return Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90;
 }
-
+const locationCache = new Map();
+function locationLanguage() {
+    const lang = String($('lang')?.value || 'en').toLowerCase().split(/[-_]/)[0];
+    return /^[a-z]{2,3}$/.test(lang) ? lang : 'en';
+}
+function locationMessage(key) {
+    const messages = {
+        en: {search:'Searching locations…', empty:'No matching location. Try another spelling or add the state.', error:'Location search unavailable. Try again.', select:'Select your birthplace from the suggestions.'},
+        ta: {search:'இடம் தேடப்படுகிறது…', empty:'இடம் கிடைக்கவில்லை. வேறு எழுத்து முறை அல்லது மாநிலத்தின் பெயரை முயற்சிக்கவும்.', error:'இடம் தேடும் சேவை தற்போது கிடைக்கவில்லை.', select:'பட்டியலில் இருந்து பிறந்த இடத்தை தேர்வு செய்யவும்.'},
+        ml: {search:'സ്ഥലം തിരയുന്നു…', empty:'സ്ഥലം കണ്ടെത്തിയില്ല. മറ്റൊരു സ്പെല്ലിംഗ് അല്ലെങ്കിൽ സംസ്ഥാനത്തിന്റെ പേര് ശ്രമിക്കുക.', error:'സ്ഥല തിരയൽ സേവനം ലഭ്യമല്ല.', select:'പട്ടികയിൽ നിന്ന് ജനനസ്ഥലം തിരഞ്ഞെടുക്കുക.'}
+    };
+    return (messages[locationLanguage()] || messages.en)[key];
+}
 async function fetchLocations(query, signal) {
-    const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=15';
-    const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error('Geocoding service unavailable');
-    const data = await response.json();
-
-    return (data.features || [])
-        .filter(validCoordinates)
-        .map(feature => ({ feature, priority: getPlacePriority(feature) }))
-        .filter(item => item.priority > 0)
-        .sort((a, b) => b.priority - a.priority)
-        .map(item => item.feature);
+    query = String(query || '').normalize('NFC').trim();
+    if ([...query].length < 2) return [];
+    const lang = locationLanguage(), key = lang + ':' + query;
+    const cached = locationCache.get(key);
+    if (cached && Date.now() - cached.time < 600000) return cached.results;
+    async function request(base, params) {
+        const r = await fetch(base + '?' + new URLSearchParams(params), {signal, credentials:'omit', referrerPolicy:'no-referrer'});
+        if (!r.ok) throw Error('Location service unavailable');
+        const data = await r.json();
+        if (data.error) throw Error('Location service unavailable');
+        return data;
+    }
+    let results = [], succeeded = false;
+    try {
+        const data = await request('https://photon.komoot.io/api/', {q:query,limit:'15'});
+        succeeded = true;
+        results = (data.features || []).filter(f => validCoordinates(f) && getPlacePriority(f)>0);
+    } catch(e) { if(e.name === 'AbortError') throw e; }
+    // Dynamic multilingual fallback using Wikidata labels and coordinates (CC0).
+    if (!results.length) {
+        try {
+            const base = 'https://www.wikidata.org/w/api.php';
+            const common = {format:'json',origin:'*'};
+            const scriptLang = /[\u0B80-\u0BFF]/u.test(query) ? 'ta' : /[\u0D00-\u0D7F]/u.test(query) ? 'ml' : lang;
+            const data = await request(base, {...common,action:'wbsearchentities',search:query,language:scriptLang,uselang:lang,limit:'10',type:'item'});
+            const hits = (data.search || []).filter(x => /^Q[0-9]+$/.test(x.id));
+            if (hits.length) {
+                const entities = await request(base, {...common,action:'wbgetentities',ids:hits.map(x=>x.id).join('|'),props:'claims|labels|descriptions',languages:[lang,scriptLang,'en'].filter((x,i,a)=>a.indexOf(x)===i).join('|'),languagefallback:'1'});
+                results = hits.flatMap(hit => {
+                    const e = entities.entities?.[hit.id];
+                    const claims = e?.claims || {};
+                    // Require a country and administrative parent; exclude obvious non-place entities.
+                    if (!claims.P17?.length || !claims.P131?.length || claims.P625?.length !== 1) return [];
+                    const c = claims.P625[0]?.mainsnak?.datavalue?.value;
+                    if (!c || c.globe !== 'http://www.wikidata.org/entity/Q2') return [];
+                    const description = e.descriptions?.[lang]?.value || e.descriptions?.en?.value || hit.description || '';
+                    // Conservative settlement filter; do not offer buildings or landmarks.
+                    const english = e.descriptions?.en?.value || '';
+                    if (!/\b(city|town|village|municipality|hamlet|suburb|settlement|locality|district)\b/i.test(english)) return [];
+                    return [{geometry:{coordinates:[c.longitude,c.latitude]},properties:{name:e.labels?.[lang]?.value || e.labels?.[scriptLang]?.value || hit.label, state:description,type:'locality',source:'wikidata'}}];
+                }).filter(validCoordinates);
+            }
+            succeeded = true;
+        } catch(e) { if(e.name === 'AbortError') throw e; }
+    }
+    if (!succeeded) throw Error(locationMessage('error'));
+    const seen = new Set();
+    results = results.filter(f => {const k=f.geometry.coordinates.map(n=>n.toFixed(4)).join(','); if(seen.has(k)) return false; seen.add(k); return true;}).slice(0,12);
+    if(results.length) { if(locationCache.size>=200) locationCache.delete(locationCache.keys().next().value); locationCache.set(key,{time:Date.now(),results}); }
+    return results;
 }
 
 function attachLocationAutocomplete(inputEl, onSelect) {
@@ -271,6 +311,8 @@ function attachLocationAutocomplete(inputEl, onSelect) {
     let reqController = null;
     let activeIndex = -1;
     let currentItems = [];
+    let version = 0;
+    let composing = false;
 
     const closeDropdown = () => {
         listBox.hidden = true;
@@ -286,6 +328,7 @@ function attachLocationAutocomplete(inputEl, onSelect) {
     };
 
     const chooseFeature = feature => {
+        version++; clearTimeout(timer); reqController?.abort();
         const [lon, lat] = feature.geometry.coordinates;
         const details = getLocationDetails(feature.properties);
         const label = details.display || details.city || inputEl.value.trim();
@@ -299,17 +342,22 @@ function attachLocationAutocomplete(inputEl, onSelect) {
         };
 
         inputEl.value = label;
-        statusBadge.hidden = true;
+        statusBadge.hidden = false;
+        statusBadge.className = 'loc-meta confirmed';
+        statusBadge.textContent = '✓ ' + label;
         closeDropdown();
         onSelect(coords);
     };
 
-    inputEl.addEventListener('input', () => {
+    const handleInput = () => {
+        const currentVersion = ++version;
         onSelect(null);
         clearTimeout(timer);
+        reqController?.abort();
+        closeDropdown();
         const q = inputEl.value.trim();
 
-        if (q.length < 2) {
+        if (composing || [...q].length < 2) {
             statusBadge.hidden = true;
             closeDropdown();
             return;
@@ -317,14 +365,14 @@ function attachLocationAutocomplete(inputEl, onSelect) {
 
         statusBadge.hidden = false;
         statusBadge.className = 'loc-meta searching';
-        statusBadge.textContent = 'Searching city...';
+        statusBadge.textContent = locationMessage('search');
 
         timer = setTimeout(async () => {
             if (reqController) reqController.abort();
             reqController = new AbortController();
             try {
                 const results = await fetchLocations(q, reqController.signal);
-                if (inputEl.value.trim() !== q) return;
+                if (currentVersion !== version || inputEl.value.trim() !== q) return;
 
                 listBox.replaceChildren();
                 currentItems = results;
@@ -332,10 +380,10 @@ function attachLocationAutocomplete(inputEl, onSelect) {
 
                 if (!results.length) {
                     statusBadge.className = 'loc-meta warn';
-                    statusBadge.textContent = 'No city found. Try adding state or country.';
+                    statusBadge.textContent = locationMessage('empty');
                     const empty = document.createElement('div');
                     empty.className = 'loc-empty';
-                    empty.textContent = 'No matching city or town found.';
+                    empty.textContent = locationMessage('empty');
                     listBox.appendChild(empty);
                     listBox.hidden = false;
                     return;
@@ -357,11 +405,14 @@ function attachLocationAutocomplete(inputEl, onSelect) {
                     sub.textContent = details.display;
                     info.append(title, sub);
 
-                    row.append(info);
+                    const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
+                    icon.setAttribute('viewBox','0 0 24 24'); icon.setAttribute('class','loc-pin'); icon.setAttribute('aria-hidden','true');
+                    const path = document.createElementNS(icon.namespaceURI,'path'); path.setAttribute('d','M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6'); icon.append(path);
+                    row.append(icon, info);
                     row.addEventListener('mousedown', e => {
                         e.preventDefault();
-                        chooseFeature(feature);
                     });
+                    row.addEventListener('click', () => chooseFeature(feature));
                     row.addEventListener('mouseenter', () => {
                         activeIndex = idx;
                         setHighlight(idx);
@@ -369,16 +420,33 @@ function attachLocationAutocomplete(inputEl, onSelect) {
                     listBox.appendChild(row);
                 });
 
+                if (!document.getElementById('astro-location-credit')) {
+                    const credit = document.createElement('div');
+                    credit.id = 'astro-location-credit';
+                    credit.className = 'location-credit';
+                    credit.append(document.createTextNode('Location data: '));
+                    for (const [url, label] of [['https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'], ['https://www.wikidata.org/', 'Wikidata']]) {
+                        const a = document.createElement('a');
+                        a.href = url; a.textContent = label; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                        if (credit.querySelector('a')) credit.append(document.createTextNode(' · '));
+                        credit.append(a);
+                    }
+                    const footer = document.querySelector('.site-footer') || document.querySelector('footer');
+                    (footer || document.body).append(credit);
+                }
                 listBox.hidden = false;
             } catch (err) {
-                if (err.name !== 'AbortError') {
+                if (currentVersion === version && err.name !== 'AbortError') {
                     statusBadge.className = 'loc-meta warn';
-                    statusBadge.textContent = 'Location search unavailable. Check connection.';
+                    statusBadge.textContent = locationMessage('error');
                     closeDropdown();
                 }
             }
-        }, 380);
-    });
+        }, 750);
+    };
+    inputEl.addEventListener('compositionstart', () => { composing=true; version++; clearTimeout(timer); reqController?.abort(); onSelect(null); closeDropdown(); });
+    inputEl.addEventListener('compositionend', () => { composing=false; handleInput(); });
+    inputEl.addEventListener('input', e => { if (!e.isComposing) handleInput(); });
 
     inputEl.addEventListener('keydown', e => {
         if (listBox.hidden || !currentItems.length) return;
@@ -399,7 +467,7 @@ function attachLocationAutocomplete(inputEl, onSelect) {
     });
 
     document.addEventListener('click', e => {
-        if (!wrap.contains(e.target)) closeDropdown();
+        if (!wrap.contains(e.target)) { version++; clearTimeout(timer); reqController?.abort(); closeDropdown(); if(statusBadge.classList.contains('searching')) statusBadge.hidden=true; }
     });
 }
 
@@ -473,115 +541,76 @@ let SYS = '',
     selectedCoords = null;
 const controls = new Map();
 
-function loadConfig(x) {
-    if (!Array.isArray(x.form_config) || !Array.isArray(x.topics_config) || !x.topics_config.length || !(x.system_prompt || x.prompt_config?.system_prompt)) throw Error('Invalid Astro Domain configuration.');
-    if (ab) ab.abort();
-    config = x;
-    SYS = x.system_prompt || x.prompt_config.system_prompt;
-    controls.clear();
-    selectedCoords = null;
-    $('dynamicFields').replaceChildren();
-    $('report').style.display = 'none';
-    $('domainTitle').textContent = x.general?.name || 'Astro Domain';
-    $('reportDomain').textContent = x.general?.name || 'Vedic Horoscope';
-    $('domainDesc').textContent = x.general?.short_description || '';
-    $('configStatus').textContent = 'Configuration loaded';
-    const d = x.design_config || {};
-    $('generate').textContent = d.buttonText || 'Generate Prediction';
-    $('generate').style.backgroundColor = d.color || '';
-    Object.assign($('dynamicFields').style, {
-        background: d.background || '',
-        color: d.textColor || '',
-        fontFamily: d.fontFamily || 'Arial',
-        fontSize: (d.fontSize || 14) + 'px',
-        gap: (d.gap || 16) + 'px',
-        padding: (d.padding || 0) + 'px'
-    });
-    for (const f of x.form_config) {
-        const w = document.createElement('div');
-        w.style.gridColumn = Number(f.width) > 1 ? '1 / -1' : '';
-        const l = document.createElement('label');
-        l.textContent = f.label;
-        w.append(l);
-        $('dynamicFields').append(w);
-        if (['heading', 'description', 'divider'].includes(f.type)) continue;
-        if (f.type === 'password') { w.remove(); continue; }
-        if (f.type === 'button') {
-            $('generate').textContent = f.label;
-            continue;
-        }
-        let n;
-        const opts = (f.options || []).map(o => typeof o === 'string' ? o : o.value);
-        if (f.type === 'time' && f.format === '12') {
-            const r = document.createElement('div');
-            r.className = 'time-row';
-            const hh = document.createElement('input'),
-                mm = document.createElement('input'),
-                ap = document.createElement('select');
-            for (const [v, min, max, ph] of [[hh, 1, 12, 'HH'], [mm, 0, 59, 'MM']]) {
-                v.type = 'number';
-                v.min = min;
-                v.max = max;
-                v.placeholder = ph;
-                v.required = !!f.required;
-                r.append(v);
-            }
-            for (const v of ['AM', 'PM']) ap.add(new Option(v, v));
-            r.append(ap);
-            w.append(r);
-            controls.set(f.key, () => hh.value && mm.value ? String(Number(hh.value) % 12 + (ap.value === 'PM' ? 12 : 0)).padStart(2, '0') + ':' + mm.value.padStart(2, '0') : '');
-            continue;
-        }
-        if (f.type === 'radio' && f.choiceStyle !== 'dropdown') {
-            const row = document.createElement('div');
-            row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-            for (const o of opts) {
-                const lab = document.createElement('label'),
-                    r = document.createElement('input');
-                r.type = 'radio';
-                r.name = 'choice_' + f.id;
-                r.value = o;
-                r.required = !!f.required;
-                r.style.width = 'auto';
-                lab.style.cssText = 'border:1px solid #eadfce;padding:8px;border-radius:8px';
-                lab.append(r, document.createTextNode(' ' + o));
-                row.append(lab);
-            }
-            w.append(row);
-            controls.set(f.key, () => row.querySelector(':checked')?.value || '');
-            continue;
-        }
-        if (['select', 'radio', 'multiselect'].includes(f.type)) {
-            n = document.createElement('select');
-            if (f.type === 'multiselect') n.multiple = true;
-            else n.add(new Option('Select', ''));
-            opts.forEach(o => n.add(new Option(o, o)));
-        } else if (f.type === 'textarea') n = document.createElement('textarea');
-        else {
-            n = document.createElement('input');
-            n.type = ['date', 'time', 'number', 'email', 'tel', 'password', 'range', 'checkbox'].includes(f.type) ? f.type : 'text';
-            if (f.type === 'file' || f.type === 'image') throw Error('File fields are not supported in this test.');
-        }
-        n.required = !!f.required;
-        n.disabled = !!f.disabled;
-        n.readOnly = !!f.readonly;
-        n.placeholder = f.placeholder || (f.type === 'location' ? 'Search birth city (e.g. Thanjavur, Chennai, London)' : '');
-        n.value = f.default || '';
-        w.append(n);
 
-        if (f.type === 'location') {
-            attachLocationAutocomplete(n, coords => {
-                selectedCoords = coords;
-            });
-        }
-
-        controls.set(f.key, () => n.disabled ? undefined : n.multiple ? Array.from(n.selectedOptions, o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
-    }
-    $('lang').replaceChildren();
-    const names = new Intl.DisplayNames(['en'], { type: 'language' });
-    for (const code of x.general?.languages || [x.general?.language || 'ta']) $('lang').add(new Option(names.of(code), code));
+const form = $('f'); form.noValidate = true;
+form.classList.add('astro-db-form');
+const panel = form.closest('.panel');
+panel?.classList.add('astro-db-panel');
+function applySavedDesign(d) {
+    const color = (v, f) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(v)) ? v : f;
+    const num = (v, f, min, max) => v == null || v === '' || !Number.isFinite(Number(v)) ? f : Math.max(min, Math.min(max, Number(v)));
+    const vars = { primary: color(d.color, '#b45309'), bg: color(d.background, '#ffffff'), text: color(d.textColor, '#292524'), border: color(d.borderColor, '#d6d3d1'), radius: num(d.radius, 10, 0, 40) + 'px', height: num(d.height, 44, 24, 100) + 'px', gap: num(d.gap, 16, 0, 50) + 'px', padding: num(d.padding, 20, 0, 50) + 'px', size: num(d.fontSize, 14, 10, 30) + 'px', font: ['Arial', 'Verdana', 'Georgia', 'Tahoma', 'sans-serif', 'system-ui'].includes(d.fontFamily) ? d.fontFamily : 'Arial', desktop: num(d.desktop, 2, 1, 4), tablet: num(d.tablet, 2, 1, 4), mobile: num(d.mobile, 1, 1, 2) };
+    for (const [k, v] of Object.entries(vars)) panel?.style.setProperty('--astro-' + k, String(v));
+    panel?.classList.toggle('astro-wizard-panel', !!d.wizard);
+    form.classList.toggle('astro-wizard', !!d.wizard);
+    const heading = form.querySelector('h2:not([hidden])'); if (heading) heading.textContent = d.title || 'Enter your birth details';
 }
 
+const languageLabel = $('lang').closest('label');
+$('dynamicFields').before(languageLabel);
+const progress = document.createElement('div'); progress.id = 'wizardProgress'; progress.hidden = true;
+const percentLabel = document.createElement('strong'); percentLabel.id = 'wizardPercent';
+const track = document.createElement('div'); track.className = 'pb'; const bar = document.createElement('div'); bar.id = 'wizardBar'; track.append(bar); progress.append(percentLabel, track); $('dynamicFields').before(progress);
+for (const [id, label] of [['wizardBack', 'Back'], ['wizardNext', 'Next']]) { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'btn ' + (id === 'wizardBack' ? 's' : ''); b.textContent = label; b.hidden = true; $('generate').before(b); }
+let step = 0, fields = [], wizard = false, approximateRun = false;
+const words = { en: ['Back', 'Next', 'Generate Prediction', 'Completed', "I don’t know the exact time", 'Select approximate birth time', 'Early Morning', 'Morning', 'Noon', 'Evening', 'Night', 'Midnight', 'Please complete this field.'], ta: ['பின்', 'அடுத்து', 'பலன்களைப் பெறுங்கள்', 'நிறைவடைந்தது', 'சரியான நேரம் தெரியவில்லை', 'தோராயமான நேரத்தை தேர்வு செய்யவும்', 'அதிகாலை', 'காலை', 'நண்பகல்', 'மாலை', 'இரவு', 'நள்ளிரவு', 'இந்த விவரத்தை உள்ளிடவும்.'], ml: ['പിന്നോട്ട്', 'അടുത്തത്', 'ഫലം നേടുക', 'പൂർത്തിയായി', 'കൃത്യമായ സമയം അറിയില്ല', 'ഏകദേശ സമയം തിരഞ്ഞെടുക്കുക', 'പുലർച്ചെ', 'രാവിലെ', 'ഉച്ച', 'വൈകുന്നേരം', 'രാത്രി', 'അർദ്ധരാത്രി', 'ഈ വിവരം നൽകുക.'] };
+const periods = ['00:00–05:59', '06:00–11:59', '12:00–13:59', '14:00–18:59', '19:00–23:59', 'Around 00:00'];
+const tr = () => words[$('lang').value] || words.en;
+function updateStep() {
+    fields.forEach((f, i) => f.w.hidden = wizard && i !== step);
+    $('wizardProgress').hidden = !wizard;
+    const pct = step === 0 ? 0 : Number(fields[step - 1]?.f.progress ?? Math.round(step / Math.max(fields.length, 1) * 100));
+    $('wizardPercent').textContent = Math.max(0, Math.min(100, pct)) + '% ' + tr()[3];
+    $('wizardBar').style.width = Math.max(0, Math.min(100, pct)) + '%'; track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', tr()[3]); track.setAttribute('aria-valuenow', String(Math.max(0, Math.min(100, pct))));
+    $('wizardBack').hidden = !wizard || step === 0; $('wizardNext').hidden = !wizard || step >= fields.length - 1;
+    $('generate').hidden = wizard && step < fields.length - 1;
+    $('wizardBack').textContent = tr()[0]; $('wizardNext').textContent = tr()[1]; $('generate').textContent = $('lang').value === 'en' ? (config.design_config?.buttonText || tr()[2]) : tr()[2];
+}
+function validField(item) { const { f, w } = item; if (f.disabled) return true; const v = controls.get(f.key)?.(); if (f.type === 'location' && v && !selectedCoords) return false; if (f.required && (v == null || v === '' || v === false || (Array.isArray(v) && !v.length))) return false; return [...w.querySelectorAll('input,select,textarea')].every(n => n.disabled || n.checkValidity()); }
+$('wizardNext').onclick = () => { if (!validField(fields[step])) { $('err').textContent = tr()[12]; return; } $('err').textContent = ''; step++; updateStep(); };
+$('wizardBack').onclick = () => { step = Math.max(0, step - 1); updateStep(); };
+function loadConfig(x) {
+    if (!Array.isArray(x.form_config) || !Array.isArray(x.topics_config)) throw Error('Invalid configuration');
+    config = x; const d = x.design_config || {}; wizard = !!d.wizard; applySavedDesign(d); step = 0; controls.clear(); fields = []; selectedCoords = null;
+    $('domainTitle').textContent = x.general?.name || 'Astro Domain'; $('reportDomain').textContent = $('domainTitle').textContent; $('domainDesc').textContent = x.general?.short_description || ''; $('configStatus').textContent = 'Configuration loaded';
+    const root = $('dynamicFields'); root.replaceChildren(); root.classList.toggle('wizard', wizard); root.removeAttribute('style');
+    $('lang').replaceChildren(); for (const code of x.general?.languages || ['en']) $('lang').add(new Option(({ en: 'English', ta: 'தமிழ்', ml: 'മലയാളം' })[code] || code, code));
+    if ([...$('lang').options].some(o => o.value === d.previewLanguage)) $('lang').value = d.previewLanguage;
+    for (const f of x.form_config) {
+        if (['heading', 'description', 'divider', 'button'].includes(f.type)) continue;
+        if (f.type === 'password') continue;
+        if (['file', 'image'].includes(f.type)) throw Error('File fields are not supported in this test.');
+        const w = document.createElement('div'), l = document.createElement('label'); l.className = 'astro-question'; w.className = 'astro-field'; w.append(l); root.append(w); w.style.gridColumn = Number(f.width) > 1 ? '1 / -1' : '';
+        const translations = () => f.translations?.[$('lang').value] || {}; const updates = []; let n;
+        const opts = (f.options || []).map(o => typeof o === 'string' ? o : o.value);
+        const optionLabel = (o, i) => translations().options?.[i] || o;
+        if (f.type === 'time' && f.approximate) {
+            const exact = document.createElement('input'); exact.type = 'time'; exact.required = !!f.required; w.append(exact);
+            const check = document.createElement('input'); check.type = 'checkbox'; const cl = document.createElement('label'), ct = document.createTextNode(''); cl.className = 'astro-unknown'; cl.append(check, ct); w.append(cl);
+            const box = document.createElement('div'); box.className = 'approx-box'; box.hidden = true; const title = document.createElement('strong'); box.append(title); const row = document.createElement('div'); row.className = 'choice-grid'; box.append(row); w.append(box);
+            periods.forEach((p, i) => { const lab = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'); lab.className = 'choice-card'; r.type = 'radio'; r.name = 'period_' + fields.length; r.value = p; r.disabled = true; lab.append(r, t); row.append(lab); updates.push(() => t.textContent = tr()[6 + i] + ' · ' + p); });
+            check.onchange = () => { exact.hidden = check.checked; exact.disabled = check.checked || !!f.disabled; box.hidden = !check.checked; row.querySelectorAll('input').forEach(r => r.disabled = !check.checked || !!f.disabled); };
+            exact.disabled = check.disabled = !!f.disabled; updates.push(() => { ct.textContent = ' ' + tr()[4]; title.textContent = tr()[5]; }); controls.set(f.key, () => check.checked ? (row.querySelector(':checked')?.value ? 'approximate: ' + row.querySelector(':checked').value : '') : exact.value);
+        } else if (f.type === 'radio' && f.choiceStyle !== 'dropdown') {
+            const row = document.createElement('div'); row.className = 'choice-grid'; w.append(row); opts.forEach((o, i) => { const lab = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'); lab.className = 'choice-card'; r.type = 'radio'; r.name = 'choice_' + fields.length; r.value = o; r.required = !!f.required; r.disabled = !!f.disabled; r.checked = o === f.default; lab.append(r); if (f.iconCards) { const icon = document.createElement('span'); icon.className = 'choice-icon'; icon.textContent = ({ male: '♂', female: '♀' })[String(o).toLowerCase()] || '✦'; lab.append(icon); } lab.append(t); row.append(lab); updates.push(() => t.textContent = optionLabel(o, i)); }); controls.set(f.key, () => row.querySelector(':checked')?.value || '');
+        } else {
+            if (['select', 'radio', 'multiselect'].includes(f.type)) { n = document.createElement('select'); n.multiple = f.type === 'multiselect'; if (!n.multiple) n.add(new Option('—', '')); opts.forEach((o, i) => { const op = new Option(o, o); n.add(op); updates.push(() => op.textContent = optionLabel(o, i)); }); } else if (f.type === 'textarea') n = document.createElement('textarea'); else { n = document.createElement('input'); n.type = ['date', 'time', 'number', 'email', 'tel', 'password', 'range', 'checkbox'].includes(f.type) ? f.type : 'text'; }
+            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); if (f.type === 'location') attachLocationAutocomplete(n, c => selectedCoords = c); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
+        }
+        const help = document.createElement('p'); help.className = 'note'; w.append(help); updates.push(() => { l.textContent = translations().label || f.label || f.key; help.textContent = translations().help || f.help || ''; }); fields.push({ f, w, updates });
+    }
+    $('lang').onchange = () => { document.documentElement.lang = $('lang').value; languageLabel.firstChild.textContent = ({ en: 'Report language', ta: 'அறிக்கை மொழி', ml: 'റിപ്പോർട്ട് ഭാഷ' })[$('lang').value] || 'Report language'; fields.forEach(i => i.updates.forEach(fn => fn())); updateStep(); }; $('lang').onchange();
+}
 function sections() {
     return config.topics_config.filter(t => t.enabled !== false).map(t => {
         const title = typeof t === 'string' ? t : t.title;
@@ -602,8 +631,14 @@ async function llm(user, signal, languageCode = $('lang').value) {
     });
     const raw = await r.text();
     let j;
-    try { j = JSON.parse(raw); } catch { throw Error('Service temporarily unavailable.'); }
-    if (!r.ok || !j.success) throw Error('Service temporarily unavailable.');
+    try { j = JSON.parse(raw); } catch { j = null; }
+    if (!r.ok || !j?.success) {
+        const error = new Error('Service temporarily unavailable.');
+        error.status = r.status;
+        error.code = j?.code;
+        error.retryAfter = j?.retry_after;
+        throw error;
+    }
     return j.text;
 }
 
@@ -621,8 +656,8 @@ async function runAll() {
     $('lb').style.width = '0%';
     const active = ds.find(d => A.now >= d.st && A.now < d.en);
     const bh = active && bhuktis(active).find(b => A.now >= b.st && A.now < b.en);
-    const saturnHouse = (Math.floor(sidLon('Saturn', A.now) / 30) - Math.floor(R.P.Moon.l / 30) + 12) % 12 + 1;
-    const facts = 'Saturn house from natal Moon: ' + saturnHouse + '; Sade Sati active: ' + [12, 1, 2].includes(saturnHouse) + '\n' + A.ctx + '\nDetected rules: ' + JSON.stringify(A.y) + '\nCurrent date (IST): ' + fd(A.now) + '\nCurrent Saturn sign: ' + RAE[Math.floor(sidLon('Saturn', A.now) / 30)] + '\nCurrent dasha: ' + (active ? PT[active.L] + ' ' + fd(active.st) + ' to ' + fd(active.en) : 'Unavailable') + '\nCurrent bhukti: ' + (bh ? PT[bh.L] + ' ' + fd(bh.st) + ' to ' + fd(bh.en) : 'Unavailable') + '\nOnly Saturn transit is calculated; other transit dates are unavailable.';
+    const saturnHouse = approximateRun ? null : (Math.floor(sidLon('Saturn', A.now) / 30) - Math.floor(R.P.Moon.l / 30) + 12) % 12 + 1;
+    const facts = approximateRun ? 'Exact birth chart unavailable. Do not infer chart positions.' : 'Saturn house from natal Moon: ' + saturnHouse + '; Sade Sati active: ' + [12, 1, 2].includes(saturnHouse) + '\n' + A.ctx + '\nDetected rules: ' + JSON.stringify(A.y) + '\nCurrent date (IST): ' + fd(A.now) + '\nCurrent Saturn sign: ' + RAE[Math.floor(sidLon('Saturn', A.now) / 30)] + '\nCurrent dasha: ' + (active ? PT[active.L] + ' ' + fd(active.st) + ' to ' + fd(active.en) : 'Unavailable') + '\nCurrent bhukti: ' + (bh ? PT[bh.L] + ' ' + fd(bh.st) + ' to ' + fd(bh.en) : 'Unavailable') + '\nOnly Saturn transit is calculated; other transit dates are unavailable.';
     try {
         for (let i = 0; i < S.length; i++) {
             if (sig.aborted) break;
@@ -637,7 +672,7 @@ async function runAll() {
             $('preds').append(panel);
             try {
                 const vars = {
-                    form_data: JSON.stringify(dataSnapshot),
+                    form_data: dataSnapshot,
                     calculated_data: facts,
                     selected_topic: S[i][0],
                     current_date: fd(A.now),
@@ -647,6 +682,16 @@ async function runAll() {
                 renderPrediction(body, t.trim() || 'No AI response received.');
             } catch (e) {
                 if (sig.aborted) break;
+                if ([401, 403, 429, 502, 503, 504].includes(e.status)) {
+                    const minutes = Number.isFinite(e.retryAfter) ? Math.max(1, Math.ceil(e.retryAfter / 60)) : null;
+                    body.textContent = languageCodeSnapshot === 'ta'
+                        ? (minutes ? `சேவை தற்காலிகமாக கிடைக்கவில்லை. ${minutes} நிமிடங்கள் கழித்து முயற்சிக்கவும்.` : 'சேவை தற்காலிகமாக கிடைக்கவில்லை. சிறிது நேரம் கழித்து முயற்சிக்கவும்.')
+                        : (minutes ? `Service temporarily unavailable. Try again in ${minutes} minute(s).` : 'Service temporarily unavailable. Please try again later.');
+                    if (e.code === 'SESSION_RATE_LIMIT') body.textContent += languageCodeSnapshot === 'ta' ? ' (வாடிக்கையாளர் கோரிக்கை வரம்பு)' : ' (Customer request limit)';
+                    if (e.code === 'PROVIDER_RATE_LIMIT' || e.code === 'PROVIDER_QUOTA') body.textContent += languageCodeSnapshot === 'ta' ? ' (AI சேவை வரம்பு)' : ' (AI provider limit)';
+                    body.classList.add('unavailable');
+                    break;
+                }
                 body.textContent = ({ ta: 'இந்தப் பகுதிக்கான பலன் தற்போது கிடைக்கவில்லை. மற்ற பகுதிகளைப் படிக்கலாம்.', hi: 'इस भाग का फल अभी उपलब्ध नहीं है। अन्य भाग पढ़ सकते हैं।', te: 'ఈ విభాగపు ఫలితం ప్రస్తుతం అందుబాటులో లేదు.', ml: 'ഈ ഭാഗത്തെ ഫലം ഇപ്പോൾ ലഭ്യമല്ല.', kn: 'ಈ ವಿಭಾಗದ ಫಲ ಸದ್ಯ ಲಭ್ಯವಿಲ್ಲ.' })[languageCodeSnapshot] || 'This section is currently unavailable. Other sections remain available.';
                 body.classList.add('unavailable');
             }
@@ -726,6 +771,8 @@ $('f').onsubmit = async e => {
     e.preventDefault();
     try {
         if (!config) throw Error('Select a saved domain first');
+        if (wizard && step < fields.length - 1) { $('wizardNext').click(); return; }
+        const invalid = fields.findIndex(i => !validField(i)); if (invalid >= 0) { step = invalid; updateStep(); throw Error(tr()[12]); }
         if (ab) ab.abort();
         submitted = Object.fromEntries([...controls].map(([k, get]) => [k, get()]));
         const get = (mapping, keys, type) => {
@@ -738,23 +785,16 @@ $('f').onsubmit = async e => {
             place = get('birth.place', ['birth_place', 'place'], 'location');
         if (!date || !time || !place) throw Error('Birth date, time and place are required.');
 
-        if (!selectedCoords) {
-            $('err').textContent = 'Resolving birth place...';
-            const results = await fetchLocations(String(place).trim());
-            if (!results.length) throw Error('Select a valid city from the suggestions.');
-            const [lon, lat] = results[0].geometry.coordinates;
-            const details = getLocationDetails(results[0].properties);
-            selectedCoords = {
-                name: details.display || String(place).trim(),
-                lat: Number(lat.toFixed(6)),
-                lon: Number(lon.toFixed(6))
-            };
-        }
-
+        if (!selectedCoords) throw Error(locationMessage('select'));
         submitted.birth_coordinates = {
             latitude: selectedCoords.lat,
             longitude: selectedCoords.lon
         };
+        approximateRun = String(time).startsWith('approximate:');
+        submitted.birth_time_mode = approximateRun ? 'approximate' : 'exact';
+        document.querySelector('.technical').hidden = approximateRun;
+        if (approximateRun) { $('cvn').textContent = name; $('report').style.display = 'block'; $('printReport').hidden = true; LAST = { R: null, A: { now: Date.now() / 864e5 + 2440587.5 }, name, gender: submitted.gender || '', ds: [] }; $('err').textContent = ''; $('generate').disabled = true; $('report').scrollIntoView({ behavior: 'smooth' }); runAll(); return; }
+
 
         const [y, m, d] = date.split('-').map(Number),
             [hh, mm, ss = 0] = time.split(':').map(Number);

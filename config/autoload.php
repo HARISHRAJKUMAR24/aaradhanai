@@ -35,10 +35,26 @@ $_SESSION['astro_last'] = $now;
 $_SESSION['astro_customer_csrf'] ??= bin2hex(random_bytes(32));
 function customerFindAstroDomain(PDO $db, string $slug): ?array
 {
-    if (!preg_match('/^[a-z0-9][a-z0-9-]{0,149}$/D', $slug)) return null;
-    $q = $db->prepare('SELECT * FROM astro_domains WHERE slug = ? AND status = 1 LIMIT 1');
-    $q->execute([$slug]);
-    return $q->fetch(PDO::FETCH_ASSOC) ?: null;
+    $slug = trim($slug);
+
+    if (!preg_match('/^[a-z0-9][a-z0-9-]{0,149}$/D', $slug)) {
+        return null;
+    }
+
+    $stmt = $db->prepare("
+        SELECT *
+        FROM astro_domains
+        WHERE slug = :slug
+          AND status = 1
+          AND publish_status = 'published'
+        LIMIT 1
+    ");
+
+    $stmt->execute([
+        'slug' => $slug
+    ]);
+
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 function getAstroEncryptionKey(): string
 {

@@ -1,63 +1,95 @@
 <?php
+
 require_once __DIR__ . '/config/autoload.php';
-$slug = (string)($_GET['slug'] ?? '');
-$d = customerFindAstroDomain($db,$slug);
-if (!$d) { http_response_code(404); exit('Astrology service not found.'); }
-$config = null;
 
-if ($d) {
+header('Cache-Control: no-store, private');
 
-    $config = [
+$slug = is_string($_GET['slug'] ?? null)
+    ? trim($_GET['slug'])
+    : '';
 
-        'general' => [
+$d = customerFindAstroDomain($db, $slug);
 
-            'name' => $d['name'],
+// Only active and published services are allowed.
+if (
+    !$d ||
+    (int) ($d['status'] ?? 0) !== 1 ||
+    ($d['publish_status'] ?? '') !== 'published'
+) {
+    header(
+        'Location: ' . rtrim(SITE_URL, '/') . '/',
+        true,
+        302
+    );
 
-            'short_description' =>
-            $d['short_description'],
-
-            'languages' => json_decode(
-                $d['languages'],
-                true
-            )
-        ],
-
-        'form_config' => json_decode(
-            $d['form_config'],
-            true
-        ),
-
-        'design_config' => json_decode(
-            $d['design_config'],
-            true
-        ),
-
-        'topics_config' => json_decode(
-            $d['topics_config'],
-            true
-        ),
-
-        // Compatibility with existing frontend.
-        // Actual AI configuration stays on the server.
-
-        'ai_config' => [
-            'configured' => true
-        ],
-
-        'system_prompt' => 'Server-side'
-    ];
+    exit;
 }
+
+$config = [
+
+    'general' => [
+
+        'name' => $d['name'],
+
+        'short_description' =>
+        $d['short_description'] ?? '',
+
+        'languages' => json_decode(
+            $d['languages'] ?? '[]',
+            true
+        ) ?? []
+
+    ],
+
+    'form_config' => json_decode(
+        $d['form_config'] ?? '[]',
+        true
+    ) ?? [],
+
+    'design_config' => json_decode(
+        $d['design_config'] ?? '{}',
+        true
+    ) ?? [],
+
+    'topics_config' => json_decode(
+        $d['topics_config'] ?? '[]',
+        true
+    ) ?? [],
+
+    'ai_config' => [
+        'configured' => true
+    ],
+
+    'system_prompt' => 'Server-side'
+
+];
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
     <title><?= h($d['name']) ?> | AARADHANAI</title>
+
+    <link rel="icon"
+        href="<?= h(customerFavicon()) ?>">
+
+    <link rel="stylesheet"
+        href="<?= h(SITE_URL) ?>/assets/css/style.css">
+
+    <link rel="stylesheet"
+        href="<?= h(SITE_URL) ?>/assets/css/report.css">
+
+    <!-- Form Builder Design -->
+    <link rel="stylesheet"
+        href="<?= h(SITE_URL) ?>/assets/css/horoscope-wizard.css?v=3">
+
     <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
-    <link rel="icon" href="<?= h(customerFavicon()) ?>"><link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/style.css">
-    <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/report.css">
 </head>
 
 <body>
@@ -66,67 +98,94 @@ if ($d) {
     </header>
     <main class="wrap">
         <nav class="breadcrumb"><a href="<?= h(SITE_URL) ?>/">All services</a> <span> / </span> <?= h($d['name']) ?></nav>
-        <section class="intro"><span class="eyebrow">PERSONAL ASTROLOGY REPORT</span><h1><?= h($d['name']) ?></h1><p><?= h($d['short_description'] ?? '') ?></p></section>
-        <div class="birth-layout"><aside class="guide"><span class="eyebrow">HOW IT WORKS</span><h2>Your birth chart, explained.</h2><div class="step"><b>01</b><div><strong>Birth details</strong><p>Enter your date, time and city of birth.</p></div></div><div class="step"><b>02</b><div><strong>Chart calculation</strong><p>Review your traditional horoscope facts.</p></div></div><div class="step"><b>03</b><div><strong>Personal report</strong><p>Read your selected prediction topics below.</p></div></div><p class="note">No account or password required. Astrology is a traditional interpretation, not a guarantee.</p></aside>
-        <section class="panel form">
-            <div class="eyebrow">PERSONAL HOROSCOPE</div>
-            <form id="f">
-                
-                <p id="configStatus" hidden></p>
-                <h2 id="domainTitle" hidden></h2><h2>Enter your birth details</h2>
-                <p id="domainDesc" hidden></p>
-                <div class="grid" id="dynamicFields"></div><datalist id="cl"></datalist><label>Report language<select id="lang"></select></label>
-                <div class="row"><button class="btn" id="generate" type="submit">Generate Prediction</button><span class="note">Traditional interpretation · Approximate calculations · IST</span></div>
-                <div class="err" id="err" role="alert"></div>
-            </form>
+        <section class="intro"><span class="eyebrow">PERSONAL ASTROLOGY REPORT</span>
+            <h1><?= h($d['name']) ?></h1>
+            <p><?= h($d['short_description'] ?? '') ?></p>
         </section>
+        <div class="birth-layout">
+            <aside class="guide"><span class="eyebrow">HOW IT WORKS</span>
+                <h2>Your birth chart, explained.</h2>
+                <div class="step"><b>01</b>
+                    <div><strong>Birth details</strong>
+                        <p>Enter your date, time and city of birth.</p>
+                    </div>
+                </div>
+                <div class="step"><b>02</b>
+                    <div><strong>Chart calculation</strong>
+                        <p>Review your traditional horoscope facts.</p>
+                    </div>
+                </div>
+                <div class="step"><b>03</b>
+                    <div><strong>Personal report</strong>
+                        <p>Read your selected prediction topics below.</p>
+                    </div>
+                </div>
+                <p class="note">No account or password required. Astrology is a traditional interpretation, not a guarantee.</p>
+            </aside>
+            <section class="panel form">
+                <div class="eyebrow">PERSONAL HOROSCOPE</div>
+                <form id="f">
+
+                    <p id="configStatus" hidden></p>
+                    <h2 id="domainTitle" hidden></h2>
+                    <h2>Enter your birth details</h2>
+                    <p id="domainDesc" hidden></p>
+                    <div class="grid" id="dynamicFields"></div><datalist id="cl"></datalist><label>Report language<select id="lang"></select></label>
+                    <div class="row"><button class="btn" id="generate" type="submit">Generate Prediction</button></div>
+                    <div class="err" id="err" role="alert"></div>
+                </form>
+            </section>
         </div>
 
         <section id="report" aria-label="Personal horoscope report">
             <div class="report-toolbar noprint"><span>PERSONAL HOROSCOPE REPORT</span><a href="#f">Edit birth details</a></div>
-            <div class="cover"><div class="report-kicker">TRADITIONAL VEDIC ASTROLOGY</div>
+            <div class="cover">
+                <div class="report-kicker">TRADITIONAL VEDIC ASTROLOGY</div>
                 <img class="report-logo" src="<?= h(customerLogo()) ?>" alt="AARADHANAI logo">
                 <h1>AARADHANAI</h1>
                 <div class="note" style="color:#ead9c7"><span id="reportDomain"></span></div>
                 <div id="cvn" style="font-size:22px;color:var(--gl);margin-top:12px"></div>
             </div>
-            <div class="technical"><h2 class="report-section-title">Birth chart &amp; calculation details</h2>
-            <section class="panel chart-detail">
-                <h2>Birth Profile & Panchanga / பஞ்சாங்கம்</h2>
-                <table id="prof"></table>
-            </section>
-            <section class="panel chart-detail">
-                <h2>Rasi & Navamsa / ராசி & நவாம்சம்</h2>
-                <div class="charts">
-                    <div>
-                        <h3>Rasi — D1</h3>
-                        <div class="chart" id="d1"></div>
+            <div class="technical">
+                <h2 class="report-section-title">Birth chart &amp; calculation details</h2>
+                <section class="panel chart-detail">
+                    <h2>Birth Profile & Panchanga / பஞ்சாங்கம்</h2>
+                    <table id="prof"></table>
+                </section>
+                <section class="panel chart-detail">
+                    <h2>Rasi & Navamsa / ராசி & நவாம்சம்</h2>
+                    <div class="charts">
+                        <div>
+                            <h3>Rasi — D1</h3>
+                            <div class="chart" id="d1"></div>
+                        </div>
+                        <div>
+                            <h3>Navamsa — D9</h3>
+                            <div class="chart" id="d9"></div>
+                        </div>
                     </div>
-                    <div>
-                        <h3>Navamsa — D9</h3>
-                        <div class="chart" id="d9"></div>
+                </section>
+                <section class="panel chart-detail">
+                    <h2>Planetary Positions / கிரக நிலைகள்</h2>
+                    <div style="overflow-x:auto">
+                        <table id="pl_t"></table>
                     </div>
-                </div>
-            </section>
-            <section class="panel chart-detail">
-                <h2>Planetary Positions / கிரக நிலைகள்</h2>
-                <div style="overflow-x:auto">
-                    <table id="pl_t"></table>
-                </div>
-                <p class="note" id="refnote"></p>
-            </section>
-            <section class="panel chart-detail">
-                <h2>Yogas & Doshas / யோகங்கள் & தோஷங்கள்</h2>
-                <div style="overflow-x:auto"><table id="yg"></table></div>
-            </section>
-            <section class="panel chart-detail">
-                <h2>Vimshottari Dasha / விம்சோத்தரி தசை</h2>
-                <div style="overflow-x:auto">
-                    <table id="ds"></table>
-                </div>
-                <h3 style="margin-top:18px">Bhukti / புக்தி (all dashas)</h3>
-                <div class="bg" id="bh"></div>
-            </section>
+                    <p class="note" id="refnote"></p>
+                </section>
+                <section class="panel chart-detail">
+                    <h2>Yogas & Doshas / யோகங்கள் & தோஷங்கள்</h2>
+                    <div style="overflow-x:auto">
+                        <table id="yg"></table>
+                    </div>
+                </section>
+                <section class="panel chart-detail">
+                    <h2>Vimshottari Dasha / விம்சோத்தரி தசை</h2>
+                    <div style="overflow-x:auto">
+                        <table id="ds"></table>
+                    </div>
+                    <h3 style="margin-top:18px">Bhukti / புக்தி (all dashas)</h3>
+                    <div class="bg" id="bh"></div>
+                </section>
             </div>
             <div class="noprint panel" id="ld" style="display:none;text-align:center">
                 <div class="sp"></div>
@@ -138,12 +197,15 @@ if ($d) {
                 <div class="note" style="display:flex;justify-content:space-between"><span id="ln">0 / 0</span><span id="le"></span><span id="lp">0%</span></div>
                 <div class="row" style="justify-content:center"><button class="btn s" type="button" id="stop">நிறுத்து / Stop</button></div>
             </div>
-            <div id="preds" style="display:none"></div><p class="report-disclaimer">Traditional astrological interpretation · Approximate calculations · Not a guarantee of future events.</p>
+            <div id="preds" style="display:none"></div>
+            <p class="report-disclaimer">Traditional astrological interpretation · Approximate calculations · Not a guarantee of future events.</p>
         </section>
     </main>
     <footer class="site-footer">© <?= date('Y') ?> AARADHANAI · Traditional astrology</footer>
 
-    <script id="astroConfig" type="application/json"><?= json_encode(['config'=>$config,'csrf'=>$_SESSION['astro_customer_csrf'],'endpoint'=>SITE_URL.'/ajax/prediction.php?slug='.rawurlencode($d['slug'])], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+    <script id="astroConfig" type="application/json">
+        <?= json_encode(['config' => $config, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
+    </script>
     <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js" defer></script>
 </body>
 
