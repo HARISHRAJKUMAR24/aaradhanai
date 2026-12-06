@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/config/autoload.php';
+require_once __DIR__ . '/config/functions.php';
+$siteName = trim((string) getSiteSetting('site_name', '')) ?: 'Astrology';
 $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 ORDER BY id DESC')->fetchAll();
+
 ?>
 <!doctype html>
 <html lang="en">
@@ -8,7 +11,7 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>AARADHANAI | Astrology services</title>
+    <title><?= h($siteName) ?> | Astrology services</title>
     <link rel="icon" href="<?= h(customerFavicon()) ?>">
     <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/style.css">
     <style>
@@ -50,7 +53,7 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
             line-height: 1.6;
             -webkit-font-smoothing: antialiased;
             overflow-x: hidden;
-            perspective: 1200px;
+
         }
 
         img {
@@ -179,6 +182,16 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
             }
         }
 
+        @keyframes aaNavFade {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
         /* ===== TOP BAR ===== */
         .top {
             background: var(--dk);
@@ -195,7 +208,7 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
             top: 0;
             z-index: 100;
             box-shadow: 0 4px 30px rgba(0, 0, 0, 0.25);
-            animation: fadeInUp 0.7s ease both;
+            transition: opacity .65s ease;
         }
 
         .brand {
@@ -212,7 +225,7 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
         }
 
         .brand:hover {
-            transform: scale(1.03) rotateY(-5deg);
+            transform: none;
         }
 
         .brand-logo {
@@ -226,7 +239,7 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
         }
 
         .brand:hover .brand-logo {
-            transform: rotateY(180deg) scale(1.1);
+            transform: none;
         }
 
         .brand small {
@@ -278,166 +291,12 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
             margin: 28px auto 60px;
         }
 
-        /* ===== HERO – 3D ===== */
-        .hero {
-            display: grid;
-            grid-template-columns: 1.5fr 1fr;
-            align-items: center;
-            gap: 30px;
-            padding: clamp(28px, 5vw, 64px);
-            background: linear-gradient(135deg, #efe6d5 0%, #f8f2e8 100%);
-            border: 1px solid #e4d5b9;
-            border-radius: 24px;
-            margin-bottom: 48px;
-            overflow: hidden;
-            position: relative;
-            animation: fadeInScale 0.9s ease both;
-            animation-delay: 0.1s;
-            transform-style: preserve-3d;
-            box-shadow: var(--shadow-md);
-        }
-
-        .hero::before {
-            content: "";
-            position: absolute;
-            top: -80px;
-            right: -80px;
-            width: 300px;
-            height: 300px;
-            background: radial-gradient(circle, rgba(198, 154, 72, 0.2), transparent 70%);
-            border-radius: 50%;
-            pointer-events: none;
-            animation: pulseGlow 5s ease-in-out infinite;
-        }
-
-        .hero::after {
-            content: "✦";
-            position: absolute;
-            bottom: 18px;
-            right: 28px;
-            font-size: 26px;
-            color: var(--gold);
-            opacity: 0.6;
-            animation: twinkle3D 3.5s ease-in-out infinite;
-            transform-style: preserve-3d;
-        }
-
-        .hero h1 {
-            font-family: Georgia, "Noto Serif Tamil", serif;
-            font-weight: 400;
-            font-size: clamp(32px, 5vw, 58px);
-            line-height: 1.15;
-            margin: 14px 0;
-            color: #49321f;
-            animation: fadeInUp 0.9s ease both;
-            animation-delay: 0.25s;
-            text-shadow: 0 2px 0 rgba(255, 255, 255, 0.6), 0 8px 20px rgba(73, 50, 31, 0.12);
-        }
-
-        .hero p {
-            color: var(--mut);
-            max-width: 550px;
-            font-size: 16px;
-            margin-bottom: 26px;
-            animation: fadeInUp 0.9s ease both;
-            animation-delay: 0.4s;
-        }
-
         .eyebrow {
             font-size: 11px;
             letter-spacing: 2px;
             font-weight: 750;
             color: #8a612e;
             text-transform: uppercase;
-            animation: fadeInUp 0.9s ease both;
-            animation-delay: 0.2s;
-        }
-
-        .btn {
-            display: inline-block;
-            text-decoration: none;
-            background: var(--wine);
-            color: var(--gl);
-            border-radius: 10px;
-            padding: 14px 28px;
-            font-weight: 700;
-            font-size: 14px;
-            border: none;
-            cursor: pointer;
-            transition: background 0.35s, transform 0.35s, box-shadow 0.35s;
-            box-shadow: 0 6px 18px rgba(80, 21, 31, 0.25), 0 2px 0 rgba(255, 255, 255, 0.15) inset;
-            position: relative;
-            overflow: hidden;
-            animation: fadeInUp 0.9s ease both;
-            animation-delay: 0.55s;
-            transform-style: preserve-3d;
-        }
-
-        .btn::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.25), transparent);
-            transform: translateX(-100%);
-            transition: transform 0.7s ease;
-        }
-
-        .btn:hover::before {
-            transform: translateX(100%);
-        }
-
-        .btn:hover {
-            background: var(--wine-light);
-            transform: translateY(-4px) rotateX(8deg) scale(1.03);
-            box-shadow: 0 16px 36px rgba(80, 21, 31, 0.4), 0 2px 0 rgba(255, 255, 255, 0.2) inset;
-        }
-
-        .btn:active {
-            transform: translateY(-1px) rotateX(2deg) scale(0.99);
-        }
-
-        /* ----- 3D ORBIT ART ----- */
-        .orbit-art {
-            aspect-ratio: 1;
-            max-width: 290px;
-            width: 100%;
-            justify-self: center;
-            border: 1px solid #b99760;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            background: repeating-radial-gradient(circle, transparent 0 25px, #b9976055 26px 27px, transparent 28px 39px);
-            position: relative;
-            animation: float3D 7s ease-in-out infinite;
-            transform-style: preserve-3d;
-            box-shadow: 0 30px 60px -20px rgba(185, 151, 96, 0.5),
-                0 0 0 8px rgba(255, 253, 248, 0.4) inset;
-        }
-
-        .orbit-art::before,
-        .orbit-art::after {
-            content: "";
-            position: absolute;
-            inset: 17%;
-            border: 1px solid #b99760;
-            transform: rotate(45deg);
-            animation: spinSlow 22s linear infinite;
-            border-radius: 4px;
-        }
-
-        .orbit-art::after {
-            transform: rotate(15deg);
-            animation-direction: reverse;
-            animation-duration: 28s;
-        }
-
-        .orbit-art span {
-            font-size: 90px;
-            color: #a77a3c;
-            z-index: 1;
-            line-height: 1;
-            animation: twinkle3D 3.5s ease-in-out infinite;
-            text-shadow: 0 4px 12px rgba(167, 122, 60, 0.4);
         }
 
         /* ===== SECTION HEADING ===== */
@@ -713,22 +572,6 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
             }
         }
 
-        @media (max-width: 900px) {
-            .hero {
-                grid-template-columns: 1fr;
-                text-align: center;
-            }
-
-            .hero p {
-                margin-left: auto;
-                margin-right: auto;
-            }
-
-            .orbit-art {
-                max-width: 180px;
-                margin-top: 10px;
-            }
-        }
 
         @media (max-width: 800px) {
             .service-grid {
@@ -745,8 +588,8 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
         @media (max-width: 560px) {
             .top {
                 padding: 12px 4%;
-                justify-content: center;
-                text-align: center;
+                justify-content: flex-start;
+                text-align: left;
             }
 
             .brand {
@@ -762,18 +605,8 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
                 display: none;
             }
 
-            .hero {
-                padding: 24px 18px;
-                margin-bottom: 32px;
-            }
 
-            .orbit-art {
-                max-width: 140px;
-            }
 
-            .orbit-art span {
-                font-size: 48px;
-            }
 
             .service-grid {
                 grid-template-columns: minmax(0, 1fr);
@@ -793,8 +626,6 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
             }
 
             /* Disable heavy 3D on small screens for perf */
-            .hero,
-            .orbit-art,
             .service-grid .service {
                 animation-duration: 0.01ms !important;
                 animation-iteration-count: 1 !important;
@@ -817,31 +648,28 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
             }
         }
     </style>
+    <?php wb_styles(); ?>
 </head>
 
 <body>
+
+    <?php require __DIR__ . '/includes/preloader.php'; ?>
+
+    <!-- Your existing website content -->
     <header class="top">
         <a class="brand" href="<?= h(SITE_URL) ?>/">
-            <img class="brand-logo" src="<?= h(customerLogo()) ?>" alt="">
+            <img id="aaNavbarLogo" class="brand-logo" src="<?= h(customerLogo()) ?>" alt="">
             <span>
-                AARADHANAI
-                <small>VEDIC ASTROLOGY · ஆராதனை</small>
+                <?= h($siteName) ?>
+
             </span>
         </a>
         <a class="navlink" href="#services">Explore services</a>
     </header>
 
+    <?php wb_section('custom'); ?>
+
     <main class="wrap">
-        <!-- HERO – 3D -->
-        <section class="hero">
-            <div>
-                <span class="eyebrow">TRADITIONAL VEDIC ASTROLOGY</span>
-                <h1>Discover your<br>personal horoscope.</h1>
-                <p>Explore your birth chart and traditional astrological interpretations, in your preferred language.</p>
-                <a class="btn" href="#services">Explore predictions →</a>
-            </div>
-            <div class="orbit-art" aria-hidden="true"><span>✧</span></div>
-        </section>
 
         <!-- SERVICES -->
         <section id="services">
@@ -881,8 +709,36 @@ $rows = $db->query('SELECT name,slug,short_description,main_image FROM astro_dom
     </main>
 
     <footer class="site-footer">
-        © <?= date('Y') ?> AARADHANAI · Traditional astrology
+        © <?= date('Y') ?> <?= h($siteName) ?> · Traditional astrology
     </footer>
+    <script>
+        (() => {
+            function goToServices() {
+                const target = document.getElementById('services');
+                if (!target) return;
+                const header = document.querySelector('.top');
+                const offset = (header ? header.getBoundingClientRect().height : 0) + 16;
+                const top = target.getBoundingClientRect().top + window.scrollY - offset;
+                window.scrollTo({
+                    top: Math.max(0, top),
+                    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+                });
+            }
+            document.querySelectorAll('.rv-hero .rv-button').forEach(button => {
+                button.setAttribute('role', 'button');
+                button.tabIndex = 0;
+                button.style.cursor = 'pointer';
+                button.addEventListener('click', goToServices);
+                button.addEventListener('keydown', event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        goToServices();
+                    }
+                });
+            });
+        })();
+    </script>
+
 </body>
 
 </html>
