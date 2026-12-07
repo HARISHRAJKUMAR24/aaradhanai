@@ -191,18 +191,45 @@ $aaEscape = static fn($value) => htmlspecialchars(
     }
 
     @keyframes aaBrandArrival {
-        0% { opacity: 0; transform: translate(-50%, -50%) scale(.10); filter: blur(9px); }
-        35% { opacity: .65; transform: translate(-50%, -50%) scale(.22); filter: blur(3px); }
-        75% { opacity: 1; transform: translate(-50%, -50%) scale(.72); filter: blur(0); }
-        100% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: blur(0); }
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(.10);
+            filter: blur(9px);
+        }
+
+        35% {
+            opacity: .65;
+            transform: translate(-50%, -50%) scale(.22);
+            filter: blur(3px);
+        }
+
+        75% {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(.72);
+            filter: blur(0);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            filter: blur(0);
+        }
     }
 
     #aaCosmicLoader.aa-reveal .aa-name {
         animation: aaNameDrift .65s ease-out .65s both;
     }
+
     @keyframes aaNameDrift {
-        from { opacity: 0; transform: translateY(12px); }
-        to { opacity: 1; transform: translateY(0); }
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
     }
 
     /* ==========================================
@@ -579,16 +606,72 @@ $aaEscape = static fn($value) => htmlspecialchars(
         }
     }
 
-#aaRasiScene{position:absolute;inset:0;perspective:850px;overflow:hidden;z-index:5;pointer-events:none}
-#aaRasiScene img{position:absolute;top:50%;left:50%;width:clamp(95px,22vmin,210px);aspect-ratio:1;object-fit:contain;border-radius:50%;border:2px solid #eac479;box-shadow:0 0 25px #c78aef77;opacity:0;will-change:transform,opacity}
-html.aa-cosmic-loading .top{animation:none!important;transform:none!important;opacity:0}
-html.aa-cosmic-loading.aa-nav-reveal .top{opacity:1;transition:opacity .65s ease}
-#aaCosmicLoader.aa-landing .aa-logo-shell{visibility:hidden}
-#aaCosmicLoader.aa-landing .aa-brand{animation:none!important;opacity:1;transform:translate(-50%,-50%)}
-.aa-flight-logo{position:fixed!important;z-index:2147483647!important;max-width:none!important;margin:0!important;padding:0!important;object-fit:contain;border-radius:50%;pointer-events:none;transform-origin:top left}
+    #aaRasiScene {
+        position: absolute;
+        inset: 0;
+        perspective: 850px;
+        overflow: hidden;
+        z-index: 5;
+        pointer-events: none
+    }
 
-html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
-#aaCosmicLoader.aa-landing .aa-name,#aaCosmicLoader.aa-landing .aa-tamil,#aaCosmicLoader.aa-landing .aa-subtitle{opacity:0;transition:opacity .3s ease}
+    #aaRasiScene img {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: clamp(95px, 22vmin, 210px);
+        aspect-ratio: 1;
+        object-fit: contain;
+        border-radius: 50%;
+        border: 2px solid #eac479;
+        box-shadow: 0 0 25px #c78aef77;
+        opacity: 0;
+        will-change: transform, opacity
+    }
+
+    html.aa-cosmic-loading .top {
+        animation: none !important;
+        transform: none !important;
+        opacity: 0
+    }
+
+    html.aa-cosmic-loading.aa-nav-reveal .top {
+        opacity: 1;
+        transition: opacity .65s ease
+    }
+
+    #aaCosmicLoader.aa-landing .aa-logo-shell {
+        visibility: hidden
+    }
+
+    #aaCosmicLoader.aa-landing .aa-brand {
+        animation: none !important;
+        opacity: 1;
+        transform: translate(-50%, -50%)
+    }
+
+    .aa-flight-logo {
+        position: fixed !important;
+        z-index: 2147483647 !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        object-fit: contain;
+        border-radius: 50%;
+        pointer-events: none;
+        transform-origin: top left
+    }
+
+    html.aa-logo-in-flight #aaNavbarLogo {
+        opacity: 0 !important
+    }
+
+    #aaCosmicLoader.aa-landing .aa-name,
+    #aaCosmicLoader.aa-landing .aa-tamil,
+    #aaCosmicLoader.aa-landing .aa-subtitle {
+        opacity: 0;
+        transition: opacity .3s ease
+    }
 </style>
 
 <!-- ==========================================
@@ -608,20 +691,20 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
         aria-hidden="true"></canvas>
 
     <div id="aaRasiScene" aria-hidden="true">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/mesham.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/rishabam.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/mithunam.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/kadagam.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/simmam.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/kanni.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/thulam.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/viruchigam.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/dhanusu.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/magaram.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/kumbam.webp" alt="" loading="eager">
-<img src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/meenam.webp" alt="" loading="eager">
-</div>
-<div class="aa-vignette" aria-hidden="true"></div>
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/mesham.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/rishabam.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/mithunam.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/kadagam.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/simmam.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/kanni.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/thulam.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/viruchigam.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/dhanusu.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/magaram.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/kumbam.webp" alt="" loading="eager">
+        <img data-src="<?= $aaEscape(rtrim(SITE_URL, '/')) ?>/assets/images/rasi/meenam.webp" alt="" loading="eager">
+    </div>
+    <div class="aa-vignette" aria-hidden="true"></div>
 
     <!-- Original database logo -->
 
@@ -695,6 +778,8 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
         ========================================== */
 
         const CONFIG = {
+
+            cooldownMs: 5 * 60 * 1000, // Production: 5 * 60 * 1000
 
             duration: 4400,
 
@@ -806,6 +891,30 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
 
         if (!ctx) {
 
+            loader.remove();
+            return;
+        }
+
+        /* Shared browser cooldown; independent of customer authentication. */
+        const cooldownKey = "aa_cosmic_last_shown_v1:" + <?= json_encode(rtrim(SITE_URL, '/'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        const now = Date.now();
+        let storage = null;
+        for (const type of ["localStorage", "sessionStorage"]) {
+            try {
+                const candidate = window[type];
+                const last = Number(candidate.getItem(cooldownKey) || 0);
+                if (last > 0 && now >= last && now - last < CONFIG.cooldownMs) {
+                    loader.remove();
+                    return;
+                }
+                candidate.setItem(cooldownKey, String(now));
+                storage = candidate;
+                break;
+            } catch (_) {
+                /* Storage may be blocked; try the next option. */ }
+        }
+        // If storage is unavailable, skip the decorative loader.
+        if (!storage) {
             loader.remove();
             return;
         }
@@ -1749,7 +1858,9 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
 
         const rasi = [...loader.querySelectorAll('#aaRasiScene img')];
         // Randomized, separated peripheral lanes; never start at the logo.
-        const lanes = Array.from({length: rasi.length}, (_, i) => i);
+        const lanes = Array.from({
+            length: rasi.length
+        }, (_, i) => i);
         for (let i = lanes.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
@@ -1763,21 +1874,25 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
             spin: random(-32, 32),
             tilt: random(-38, 38)
         }));
+
         function drawRasi(elapsed) {
             rasi.forEach((img, i) => {
                 const f = flights[i];
                 const t = (elapsed - f.start) / f.duration;
                 if (exiting || t <= 0 || t >= 1 || !img.naturalWidth) {
-                    img.style.opacity = '0'; return;
+                    img.style.opacity = '0';
+                    return;
                 }
-                const dx = Math.cos(f.angle), dy = Math.sin(f.angle);
+                const dx = Math.cos(f.angle),
+                    dy = Math.sin(f.angle);
                 const edge = Math.min(width / (2 * Math.max(Math.abs(dx), .001)),
-                                      height / (2 * Math.max(Math.abs(dy), .001)));
+                    height / (2 * Math.max(Math.abs(dy), .001)));
                 const p = .35 * t + .65 * t * t;
                 const distance = edge * (.64 + f.offset + .78 * p);
-                const x = dx * distance, y = dy * distance;
+                const x = dx * distance,
+                    y = dy * distance;
                 const scale = .24 + 1.55 * p;
-                img.style.opacity = String(Math.min(1, t * 9, (1-t)*8));
+                img.style.opacity = String(Math.min(1, t * 9, (1 - t) * 8));
                 img.style.transform = `translate(-50%, -50%) translate3d(${x}px,${y}px,0) scale(${scale}) rotateY(${f.tilt*(1-t)}deg) rotateZ(${f.spin*t}deg)`;
             });
         }
@@ -1881,7 +1996,7 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
                     drawRasi(elapsed);
                 }
 
-                if(exiting) drawRasi(elapsed);
+                if (exiting) drawRasi(elapsed);
                 drawLensFlare(progress);
 
                 /* Brand appears after entering space */
@@ -1952,27 +2067,43 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
             root.classList.add('aa-nav-reveal');
             if (!source || !target || !source.naturalWidth || !source.animate) {
                 loader.classList.add('aa-finished');
-                fadeTimer = setTimeout(finish,650);
+                fadeTimer = setTimeout(finish, 650);
                 return;
             }
-            const a = source.getBoundingClientRect(), b = target.getBoundingClientRect();
-            if (!a.width || !b.width || !a.height || !b.height) { finish(); return; }
+            const a = source.getBoundingClientRect(),
+                b = target.getBoundingClientRect();
+            if (!a.width || !b.width || !a.height || !b.height) {
+                finish();
+                return;
+            }
             const clone = source.cloneNode(true);
             clone.removeAttribute('id');
             clone.className = 'aa-flight-logo';
-            clone.setAttribute('aria-hidden','true');
-            Object.assign(clone.style,{left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px'});
+            clone.setAttribute('aria-hidden', 'true');
+            Object.assign(clone.style, {
+                left: a.left + 'px',
+                top: a.top + 'px',
+                width: a.width + 'px',
+                height: a.height + 'px'
+            });
             root.classList.add('aa-logo-in-flight');
             document.body.appendChild(clone);
             loader.classList.add('aa-landing');
-            exitTimer = setTimeout(()=>loader.classList.add('aa-finished'),180);
-            const flight = clone.animate([
-                {transform:'translate3d(0,0,0) scale(1)'},
-                {transform:`translate3d(${b.left-a.left}px,${b.top-a.top}px,0) scale(${b.width/a.width},${b.height/a.height})`}
-            ],{duration:1100,easing:'cubic-bezier(.45,0,.2,1)',fill:'forwards'});
+            exitTimer = setTimeout(() => loader.classList.add('aa-finished'), 180);
+            const flight = clone.animate([{
+                    transform: 'translate3d(0,0,0) scale(1)'
+                },
+                {
+                    transform: `translate3d(${b.left-a.left}px,${b.top-a.top}px,0) scale(${b.width/a.width},${b.height/a.height})`
+                }
+            ], {
+                duration: 1100,
+                easing: 'cubic-bezier(.45,0,.2,1)',
+                fill: 'forwards'
+            });
             flight.onfinish = finish;
             flight.oncancel = finish;
-            fadeTimer = setTimeout(finish,1500);
+            fadeTimer = setTimeout(finish, 1500);
         }
 
         /* ==========================================
@@ -2016,7 +2147,7 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
 
             textures = {};
 
-            document.querySelectorAll(".aa-flight-logo").forEach(el=>el.remove());
+            document.querySelectorAll(".aa-flight-logo").forEach(el => el.remove());
             loader.remove();
         }
 
@@ -2036,6 +2167,9 @@ html.aa-logo-in-flight #aaNavbarLogo{opacity:0!important}
             );
 
             loader.hidden = false;
+            loader.querySelectorAll('#aaRasiScene img[data-src]').forEach(img => {
+                img.src = img.dataset.src;
+            });
 
             /* Move directly inside body to avoid
                parent layout and positioning issues. */

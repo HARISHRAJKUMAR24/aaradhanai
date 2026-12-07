@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/config/autoload.php';
+require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/functions.php';
+require_once __DIR__ . '/config/customer-auth.php';
+$customer = caUser($db);
 $siteName = trim((string) getSiteSetting('site_name', '')) ?: 'Astrology';
 $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 AND publish_status='published' ORDER BY id DESC")->fetchAll();
 
@@ -190,99 +193,6 @@ $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_dom
             to {
                 opacity: 1;
             }
-        }
-
-        /* ===== TOP BAR ===== */
-        .top {
-            background: var(--dk);
-            color: var(--gl);
-            padding: 14px 5%;
-            border-bottom: 2px solid var(--gold);
-            letter-spacing: 2px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.25);
-            transition: opacity .65s ease;
-        }
-
-        .brand {
-            display: inline-flex;
-            align-items: center;
-            gap: 12px;
-            text-decoration: none;
-            color: var(--gl);
-            font-weight: 800;
-            letter-spacing: 2px;
-            font-size: 1.2rem;
-            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-            transform-style: preserve-3d;
-        }
-
-        .brand:hover {
-            transform: none;
-        }
-
-        .brand-logo {
-            width: 44px;
-            height: 44px;
-            object-fit: contain;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.08);
-            padding: 4px;
-            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        .brand:hover .brand-logo {
-            transform: none;
-        }
-
-        .brand small {
-            display: block;
-            font: 10px Arial, sans-serif;
-            color: #e7d6bd;
-            letter-spacing: 2px;
-            margin-top: 2px;
-            font-weight: 400;
-        }
-
-        .navlink {
-            color: var(--gl);
-            text-decoration: none;
-            font-size: 14px;
-            padding: 8px 20px;
-            border: 1px solid var(--gold);
-            border-radius: 30px;
-            transition: background 0.35s, color 0.35s, transform 0.35s, box-shadow 0.35s;
-            letter-spacing: 0.5px;
-            position: relative;
-            overflow: hidden;
-            transform-style: preserve-3d;
-        }
-
-        .navlink::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-            transform: translateX(-100%);
-            transition: transform 0.6s ease;
-        }
-
-        .navlink:hover::before {
-            transform: translateX(100%);
-        }
-
-        .navlink:hover {
-            background: var(--gold);
-            color: var(--dk);
-            transform: translateY(-3px) rotateX(8deg);
-            box-shadow: 0 10px 25px rgba(198, 154, 72, 0.45);
         }
 
         /* ===== LAYOUT ===== */
@@ -551,19 +461,6 @@ $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_dom
             animation: fadeInUp 0.8s ease both;
         }
 
-        /* ===== FOOTER ===== */
-        .site-footer {
-            text-align: center;
-            color: var(--mut);
-            padding: 32px 20px;
-            border-top: 1px solid var(--line);
-            font-size: 13px;
-            letter-spacing: 0.5px;
-            background: var(--paper);
-            animation: fadeInUp 0.9s ease both;
-            animation-delay: 0.3s;
-        }
-
         /* ===== RESPONSIVE ===== */
         @media (max-width: 1100px) {
             .service-grid {
@@ -586,19 +483,8 @@ $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_dom
         }
 
         @media (max-width: 560px) {
-            .top {
-                padding: 12px 4%;
-                justify-content: flex-start;
-                text-align: left;
-            }
-
             .brand {
                 font-size: 1rem;
-            }
-
-            .brand-logo {
-                width: 36px;
-                height: 36px;
             }
 
             .navlink {
@@ -649,23 +535,78 @@ $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_dom
         }
     </style>
     <?php wb_styles(); ?>
+    <?php websiteThemeStyles(); ?>
+    <style>
+        :root {
+            --wine: var(--aa-primary);
+            --dk: var(--aa-nav-start);
+            --gold: var(--aa-secondary);
+            --gl: var(--aa-nav-text);
+            --paper: var(--aa-surface);
+            --ink: var(--aa-paragraph);
+            --mut: var(--aa-paragraph);
+            --line: var(--aa-border);
+            --wine-light: var(--aa-button-start);
+            --gold-light: var(--aa-secondary)
+        }
+
+        body {
+            background: var(--aa-background);
+            color: var(--aa-paragraph);
+            font-family: var(--aa-paragraph-font);
+            font-weight: var(--aa-paragraph-weight)
+        }
+
+        #services .section-heading h2 {
+            color: var(--aa-heading);
+            font-family: var(--aa-heading-font);
+            font-weight: var(--aa-heading-weight)
+        }
+
+        #services .eyebrow,
+        #services .service-content h2 {
+            color: var(--aa-subheading);
+            font-family: var(--aa-subheading-font);
+            font-weight: var(--aa-subheading-weight)
+        }
+
+        #services p {
+            color: var(--aa-paragraph);
+            font-family: var(--aa-paragraph-font);
+            font-weight: var(--aa-paragraph-weight)
+        }
+
+        #services .service-image {
+            background: linear-gradient(145deg, var(--aa-surface), var(--aa-background));
+            border-color: var(--aa-border)
+        }
+
+        #services .service-icon,
+        #services .service-link {
+            color: var(--aa-primary)
+        }
+
+        #services .service-link {
+            font-family: var(--aa-button-font);
+            font-weight: var(--aa-button-weight)
+        }
+
+        .aa-theme-button {
+            background: var(--aa-button-bg);
+            color: var(--aa-button-text);
+            border: 1px solid var(--aa-button-border);
+            font-family: var(--aa-button-font);
+            font-weight: var(--aa-button-weight);
+            box-shadow: 0 3px 0 var(--aa-button-shadow)
+        }
+    </style>
 </head>
 
 <body>
-
     <?php require __DIR__ . '/includes/preloader.php'; ?>
 
     <!-- Your existing website content -->
-    <header class="top">
-        <a class="brand" href="<?= h(SITE_URL) ?>/">
-            <img id="aaNavbarLogo" class="brand-logo" src="<?= h(customerLogo()) ?>" alt="">
-            <span>
-                <?= h($siteName) ?>
-
-            </span>
-        </a>
-        <a class="navlink" href="#services">Explore services</a>
-    </header>
+    <?php require __DIR__ . '/includes/nav-bar.php'; ?>
 
     <?php wb_section('custom'); ?>
 
@@ -676,12 +617,12 @@ $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_dom
             <div class="section-heading">
                 <span class="eyebrow">YOUR ASTROLOGY JOURNEY</span>
                 <h2>Choose a prediction</h2>
-                <p>Choose a service and enter your birth details. No account needed.</p>
+                <p>Choose a service and enter your birth details. No password or OTP required.</p>
             </div>
 
             <div class="service-grid">
                 <?php foreach ($rows as $row): ?>
-                    <a class="panel service" href="<?= h(SITE_URL . '/plan/' . rawurlencode($row['slug'])) ?>">
+                    <a class="panel service" href="<?= h(rtrim(SITE_URL, '/') . ($customer ? '/plan/' : '/start/') . rawurlencode($row['slug'])) ?>">
                         <div class="service-image">
                             <?php if (!empty($row['main_image'])): ?>
                                 <img
@@ -708,9 +649,7 @@ $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_dom
         </section>
     </main>
 
-    <footer class="site-footer">
-        © <?= date('Y') ?> <?= h($siteName) ?> · Traditional astrology
-    </footer>
+    <?php require __DIR__ . '/includes/footer.php'; ?>
     <script>
         (() => {
             function goToServices() {

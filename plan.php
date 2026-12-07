@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/config/autoload.php';
+require_once __DIR__ . '/config/customer-auth.php';
 
 header('Cache-Control: no-store, private');
 
@@ -22,6 +23,13 @@ if (
         302
     );
 
+    exit;
+}
+
+// Require a valid remembered customer profile before rendering the form.
+$customer = caUser($db);
+if (!$customer) {
+    header('Location: ' . rtrim(SITE_URL, '/') . '/start/' . rawurlencode($d['slug']), true, 302);
     exit;
 }
 
@@ -120,7 +128,7 @@ $config = [
                         <p>Read your selected prediction topics below.</p>
                     </div>
                 </div>
-                <p class="note">No account or password required. Astrology is a traditional interpretation, not a guarantee.</p>
+                <p class="note">No password or OTP required. Astrology is a traditional interpretation, not a guarantee.</p>
             </aside>
             <section class="panel form">
                 <div class="eyebrow">PERSONAL HOROSCOPE</div>
