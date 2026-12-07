@@ -124,7 +124,7 @@ $aaFooterMobile = trim((string)getSiteSetting('mobile_number', ''));
         </div>
         <div class="aa-foot-links">
             <h3>Information</h3>
-            <p>Traditional Vedic astrology</p><?php if (filter_var($aaFooterEmail, FILTER_VALIDATE_EMAIL)): ?><a href="<?= h('mailto:' . $aaFooterEmail) ?>"><?= h($aaFooterEmail) ?></a><?php endif; ?><?php if ($aaFooterMobile !== ''): ?><p><?= h($aaFooterMobile) ?></p><?php endif; ?>
+            <?php if (filter_var($aaFooterEmail, FILTER_VALIDATE_EMAIL)): ?><a href="<?= h('mailto:' . $aaFooterEmail) ?>"><?= h($aaFooterEmail) ?></a><?php endif; ?><?php if ($aaFooterMobile !== ''): ?><p><?= h($aaFooterMobile) ?></p><?php endif; ?>
         </div>
     </div>
     <div class="aa-foot-bottom"><span>© <?= date('Y') ?> <?= h($aaFooterName) ?>. All rights reserved.</span><span>Traditional interpretations, not a guarantee of future events.</span></div>

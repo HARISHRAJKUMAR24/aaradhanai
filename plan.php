@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/config/autoload.php';
+require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/customer-auth.php';
 
 header('Cache-Control: no-store, private');
@@ -98,13 +99,128 @@ $config = [
         href="<?= h(SITE_URL) ?>/assets/css/horoscope-wizard.css?v=3">
 
     <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+    <?php websiteThemeStyles(); ?>
+    <style>
+        :root {
+            --wine: var(--aa-primary);
+            --dk: var(--aa-nav-start);
+            --gold: var(--aa-secondary);
+            --gl: var(--aa-nav-text);
+            --paper: var(--aa-surface);
+            --ink: var(--aa-paragraph);
+            --muted: var(--aa-paragraph);
+            --mut: var(--aa-paragraph);
+            --line: var(--aa-border)
+        }
+
+        body {
+            margin: 0;
+            background: var(--aa-background);
+            color: var(--aa-paragraph);
+            font-family: var(--aa-paragraph-font);
+            font-weight: var(--aa-paragraph-weight)
+        }
+
+        .aa-plan .intro h1,
+        .aa-plan .report-section-title {
+            color: var(--aa-heading);
+            font-family: var(--aa-heading-font);
+            font-weight: var(--aa-heading-weight)
+        }
+
+        .aa-plan h2,
+        .aa-plan h3,
+        .aa-plan .eyebrow,
+        .aa-plan .step strong {
+            color: var(--aa-subheading);
+            font-family: var(--aa-subheading-font);
+            font-weight: var(--aa-subheading-weight)
+        }
+
+        .aa-plan p,
+        .aa-plan .note,
+        .aa-plan label,
+        .aa-plan table,
+        .aa-plan input,
+        .aa-plan select,
+        .aa-plan textarea {
+            font-family: var(--aa-paragraph-font);
+            font-weight: var(--aa-paragraph-weight);
+            color: var(--aa-paragraph)
+        }
+
+        .aa-plan .panel,
+        .aa-plan .guide {
+            background-color: var(--aa-surface);
+            border-color: var(--aa-border)
+        }
+
+        .aa-plan input,
+        .aa-plan select,
+        .aa-plan textarea {
+            border-color: var(--aa-border)
+        }
+
+        .aa-plan .breadcrumb a,
+        .aa-plan .report-toolbar a {
+            color: var(--aa-primary)
+        }
+
+        .aa-plan .btn {
+            background: var(--aa-button-bg);
+            color: var(--aa-button-text);
+            border-color: var(--aa-button-border);
+            font-family: var(--aa-button-font);
+            font-weight: var(--aa-button-weight)
+        }
+
+        .aa-plan .cover {
+            background: var(--aa-nav-bg);
+            color: var(--aa-nav-text)
+        }
+
+        .aa-plan .cover h1 {
+            color: var(--aa-nav-text);
+            font-family: var(--aa-heading-font);
+            font-weight: var(--aa-heading-weight)
+        }
+
+        .aa-plan .cover .note,
+        .aa-plan .cover .report-kicker {
+            color: var(--aa-nav-text) !important
+        }
+
+        .aa-plan .pb #lb {
+            background: var(--aa-secondary)
+        }
+
+        .aa-print-actions {
+            position: sticky;
+            top: 76px;
+            z-index: 10;
+            text-align: right
+        }
+
+        .aa-print-actions button[hidden] {
+            display: none !important
+        }
+
+        @media print {
+
+            header.aa-nav,
+            footer.aa-footer,
+            .aa-dialog,
+            .aa-print-actions {
+                display: none !important
+            }
+        }
+    </style>
 </head>
 
 <body>
-    <header class="top">
-        <div><a class="brand" href="<?= h(SITE_URL) ?>/"><img class="brand-logo" src="<?= h(customerLogo()) ?>" alt="">AARADHANAI</a><small>VEDIC ASTROLOGY · ஆராதனை</small></div><button class="btn s" onclick="print()" id="printReport" hidden>Print / Save PDF</button>
-    </header>
-    <main class="wrap">
+    <?php require __DIR__ . '/includes/nav-bar.php'; ?>
+    <main class="wrap aa-plan">
+        <div class="aa-print-actions noprint"><button class="btn s" onclick="print()" id="printReport" hidden>Print / Save PDF</button></div>
         <nav class="breadcrumb"><a href="<?= h(SITE_URL) ?>/">All services</a> <span> / </span> <?= h($d['name']) ?></nav>
         <section class="intro"><span class="eyebrow">PERSONAL ASTROLOGY REPORT</span>
             <h1><?= h($d['name']) ?></h1>
@@ -209,7 +325,7 @@ $config = [
             <p class="report-disclaimer">Traditional astrological interpretation · Approximate calculations · Not a guarantee of future events.</p>
         </section>
     </main>
-    <footer class="site-footer">© <?= date('Y') ?> AARADHANAI · Traditional astrology</footer>
+    <?php require __DIR__ . '/includes/footer.php'; ?>
 
     <script id="astroConfig" type="application/json">
         <?= json_encode(['config' => $config, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>

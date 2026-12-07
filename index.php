@@ -599,6 +599,8 @@ $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_dom
             font-weight: var(--aa-button-weight);
             box-shadow: 0 3px 0 var(--aa-button-shadow)
         }
+
+        
     </style>
 </head>
 

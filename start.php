@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config/autoload.php';
+require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/customer-auth.php';
 $slug = is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '';
 $d = customerFindAstroDomain($db, $slug);
@@ -117,42 +118,10 @@ try {
             color: inherit
         }
 
-        header {
-            background: #2d0b13;
-            color: #f2d99d;
-            border-bottom: 1px solid #c69a48
-        }
 
-        header .bar {
-            max-width: 1250px;
-            margin: auto;
-            padding: 15px 24px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px
-        }
 
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            text-decoration: none;
-            font-weight: 750;
-            letter-spacing: 1.5px
-        }
 
-        .brand img {
-            width: 46px;
-            height: 46px;
-            border-radius: 50%;
-            object-fit: contain
-        }
 
-        .back {
-            font-size: 13px;
-            text-decoration: none
-        }
 
         main {
             max-width: 1250px;
@@ -400,13 +369,6 @@ try {
             color: #795b42
         }
 
-        footer {
-            text-align: center;
-            padding: 24px;
-            border-top: 1px solid #e3d1b1;
-            font-size: 13px;
-            color: #71635b
-        }
 
         @keyframes spin {
             to {
@@ -450,18 +412,8 @@ try {
                 width: min(62%, 250px)
             }
 
-            .brand {
-                font-size: 13px
-            }
 
-            .brand img {
-                width: 36px;
-                height: 36px
-            }
 
-            .back {
-                font-size: 12px
-            }
         }
 
         @media(prefers-reduced-motion:reduce) {
@@ -741,14 +693,7 @@ try {
 
         /* Compact mobile entry: keep registration above the fold where possible. */
         @media (max-width:760px) {
-            header .bar {
-                padding: 8px 15px;
-            }
 
-            .brand img {
-                width: 32px;
-                height: 32px;
-            }
 
             main {
                 padding: 10px 16px 24px;
@@ -861,13 +806,143 @@ try {
             }
         }
     </style>
+    <?php websiteThemeStyles(); ?>
+    <style>
+        :root {
+            --wine: var(--aa-primary);
+            --dk: var(--aa-nav-start);
+            --gold: var(--aa-secondary);
+            --gl: var(--aa-nav-text);
+            --paper: var(--aa-surface);
+            --ink: var(--aa-paragraph);
+            --muted: var(--aa-paragraph);
+            --mut: var(--aa-paragraph);
+            --line: var(--aa-border)
+        }
+
+        body {
+            margin: 0;
+            background: var(--aa-background);
+            color: var(--aa-paragraph);
+            font-family: var(--aa-paragraph-font);
+            font-weight: var(--aa-paragraph-weight)
+        }
+
+        .aa-entry h1,
+        .suggest-head h2 {
+            color: var(--aa-heading);
+            font-family: var(--aa-heading-font);
+            font-weight: var(--aa-heading-weight)
+        }
+
+        .aa-entry .eyebrow,
+        .aa-entry .card h2,
+        .suggestions .eyebrow,
+        .suggest-copy h3 {
+            color: var(--aa-subheading);
+            font-family: var(--aa-subheading-font);
+            font-weight: var(--aa-subheading-weight);
+            border-color: var(--aa-secondary)
+        }
+
+        .aa-entry p:not(.error),
+        .suggestions p,
+        .aa-entry label,
+        .aa-entry .divider {
+            color: var(--aa-paragraph);
+            font-family: var(--aa-paragraph-font);
+            font-weight: var(--aa-paragraph-weight)
+        }
+
+        .aa-entry .card,
+        .suggest-card {
+            background: var(--aa-surface);
+            border-color: var(--aa-border);
+            box-shadow: 0 12px 30px color-mix(in srgb, var(--aa-primary) 12%, transparent)
+        }
+
+        .aa-entry .phone,
+        .aa-entry .phone select {
+            background: var(--aa-surface);
+            border-color: var(--aa-border);
+            color: var(--aa-paragraph);
+            font-family: var(--aa-paragraph-font);
+            font-weight: var(--aa-paragraph-weight)
+        }
+
+        .aa-entry .phone input {
+            background: var(--aa-surface);
+            color: var(--aa-paragraph)
+        }
+
+        .aa-entry .phone:focus-within,
+        .suggest-card:focus-visible {
+            outline-color: var(--aa-secondary)
+        }
+
+        .aa-entry .cta {
+            background: var(--aa-button-bg);
+            color: var(--aa-button-text);
+            border-color: var(--aa-button-border);
+            font-family: var(--aa-button-font);
+            font-weight: var(--aa-button-weight);
+            box-shadow: 0 5px 0 var(--aa-button-shadow)
+        }
+
+        .aa-entry .cta:hover {
+            box-shadow: 0 7px 0 var(--aa-button-shadow)
+        }
+
+        .aa-entry .cta:active {
+            box-shadow: 0 2px 0 var(--aa-button-shadow)
+        }
+
+        .aa-entry .divider:before,
+        .aa-entry .divider:after {
+            background: var(--aa-border)
+        }
+
+        .aa-entry .stage,
+        .suggest-art {
+            background: radial-gradient(ellipse, color-mix(in srgb, var(--aa-secondary) 25%, transparent), var(--aa-background) 72%)
+        }
+
+        .aa-entry .orbit,
+        .aa-entry .orbit.three,
+        .suggest-art:before {
+            border-color: color-mix(in srgb, var(--aa-secondary) 55%, transparent)
+        }
+
+        .aa-entry .planet,
+        .aa-entry .orbit:after {
+            background: radial-gradient(circle at 30% 25%, var(--aa-surface), var(--aa-secondary) 55%, var(--aa-primary));
+            box-shadow: 0 0 20px var(--aa-secondary)
+        }
+
+        .aa-entry .shadow {
+            background: color-mix(in srgb, var(--aa-primary) 20%, transparent)
+        }
+
+        .suggest-head {
+            border-color: var(--aa-border)
+        }
+
+        .suggest-all,
+        .suggest-link {
+            color: var(--aa-primary);
+            font-family: var(--aa-button-font);
+            font-weight: var(--aa-button-weight)
+        }
+
+        .suggest-card:hover {
+            box-shadow: 0 20px 35px color-mix(in srgb, var(--aa-primary) 15%, transparent)
+        }
+    </style>
 </head>
 
 <body>
-    <header>
-        <div class="bar"><a class="brand" href="<?= h(SITE_URL) ?>/"><img src="<?= h(customerLogo()) ?>" alt=""><?= h($site) ?></a><a class="back" href="<?= h(SITE_URL) ?>/#services">All services</a></div>
-    </header>
-    <main>
+    <?php require __DIR__ . '/includes/nav-bar.php'; ?>
+    <main class="aa-entry">
         <div class="stage">
             <div class="orbit"></div>
             <div class="orbit two"></div>
@@ -917,7 +992,7 @@ try {
         </section>
     <?php endif; ?>
 
-    <footer>© <?= date('Y') ?> <?= h($site) ?> · Astrology is a traditional interpretation, not a guarantee.</footer>
+    <?php require __DIR__ . '/includes/footer.php'; ?>
     <script>
         function initGoogle() {
             google.accounts.id.initialize({
