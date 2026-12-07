@@ -100,6 +100,7 @@ $config = [
 
     <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
     <?php websiteThemeStyles(); ?>
+    <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
     <style>
         :root {
             --wine: var(--aa-primary);
@@ -214,6 +215,59 @@ $config = [
                 display: none !important
             }
         }
+
+
+        .aa-pay-dock {
+            position: fixed;
+            bottom: max(16px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(92vw, 480px);
+            z-index: 20;
+            padding: 14px;
+            background: var(--aa-surface);
+            border: 1px solid var(--aa-border);
+            border-radius: 18px;
+            box-shadow: 0 18px 45px #21070e38
+        }
+
+        .aa-pay-dock .btn {
+            width: 100%;
+            min-height: 52px;
+            border-radius: 12px;
+            box-shadow: 0 5px 0 var(--aa-button-shadow), 0 10px 20px #21070e25;
+            transition: transform .18s, box-shadow .18s
+        }
+
+        .aa-pay-dock .btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 var(--aa-button-shadow)
+        }
+
+        .aa-pay-dock p {
+            margin: 12px 0 0;
+            text-align: center;
+            font-size: 13px;
+            overflow-wrap: anywhere
+        }
+
+        #resumeReport[hidden],
+        #payPreview[hidden] {
+            display: none !important
+        }
+
+        @media(max-width:480px) {
+            .aa-pay-dock {
+                padding: 10px;
+                width: calc(100% - 24px)
+            }
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+            .aa-pay-dock .btn {
+                transition: none
+            }
+        }
     </style>
 </head>
 
@@ -261,6 +315,20 @@ $config = [
             </section>
         </div>
 
+        <section id="payPreview" hidden style="position:relative;padding:24px;border:1px solid var(--aa-border);border-radius:20px;margin:24px 0;background:var(--aa-surface)">
+            <h2>Unlock your personal report</h2>
+            <div aria-hidden="true" style="filter:blur(4px);opacity:.55">
+                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:95%"></p>
+                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:75%"></p>
+                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:88%"></p>
+                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:65%"></p>
+                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:90%"></p>
+            </div>
+            <p>Complete secure payment to generate your prediction.</p>
+            <div class="aa-pay-dock"><button type="button" class="btn" id="payUnlock">Pay &amp; Unlock</button>
+                <p id="payStatus" role="status"></p>
+            </div>
+        </section>
         <section id="report" aria-label="Personal horoscope report">
             <div class="report-toolbar noprint"><span>PERSONAL HOROSCOPE REPORT</span><a href="#f">Edit birth details</a></div>
             <div class="cover">
@@ -321,6 +389,7 @@ $config = [
                 <div class="note" style="display:flex;justify-content:space-between"><span id="ln">0 / 0</span><span id="le"></span><span id="lp">0%</span></div>
                 <div class="row" style="justify-content:center"><button class="btn s" type="button" id="stop">நிறுத்து / Stop</button></div>
             </div>
+            <button type="button" class="btn noprint" id="resumeReport" hidden>Resume Prediction / தொடரவும்</button>
             <div id="preds" style="display:none"></div>
             <p class="report-disclaimer">Traditional astrological interpretation · Approximate calculations · Not a guarantee of future events.</p>
         </section>
@@ -328,9 +397,9 @@ $config = [
     <?php require __DIR__ . '/includes/footer.php'; ?>
 
     <script id="astroConfig" type="application/json">
-        <?= json_encode(['config' => $config, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
+        <?= json_encode(['config' => $config, 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
     </script>
-    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js" defer></script>
+    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=retry2" defer></script>
 </body>
 
 </html>

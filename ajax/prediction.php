@@ -177,6 +177,13 @@ if (
             );
         }
 
+        require_once __DIR__.'/../config/report-payment.php';
+        $customer=caUser($db);
+        if (!$customer) { http_response_code(401); echo json_encode(['success'=>false]); exit; }
+        try { $report=rpFind($db,$customer,(int)($x['report_id']??0),(int)$d['id']); } catch(Throwable $e) { http_response_code(403); echo json_encode(['success'=>false]); exit; }
+        if ((int)$report['subscription_status']!==1 || !in_array($report['payment_status'],['paid','free'],true)) { http_response_code(402); echo json_encode(['success'=>false]); exit; }
+        $v['form_data']=json_decode($report['input_json'],true,32,JSON_THROW_ON_ERROR);
+        $v['language_code']=$report['language_code'];
         $selectedTopic = $v['selected_topic'] ?? '';
 
         $languageCode = $v['language_code'] ?? '';
@@ -200,6 +207,10 @@ if (
             );
         }
 
+        $topicHash=hash('sha256',$selectedTopic);
+        $cache=$db->prepare('SELECT result FROM customer_astro_report_topics WHERE report_id=? AND topic_hash=?');
+        $cache->execute([$report['id'],$topicHash]);
+        if (($cached=$cache->fetchColumn())!==false) { echo json_encode(['success'=>true,'text'=>$cached],JSON_UNESCAPED_UNICODE); exit; }
         // ==================================
         // LANGUAGE NAMES
         // ==================================
@@ -384,6 +395,7 @@ if (
         // SUCCESS RESPONSE
         // ==================================
 
+        $db->prepare('INSERT INTO customer_astro_report_topics(report_id,topic_hash,topic,result) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE result=result')->execute([$report['id'],$topicHash,$selectedTopic,$text]);
         echo json_encode([
             'success' => true,
             'text' => $text
@@ -427,11 +439,13 @@ if (
             echo json_encode(['success'=>false, 'code'=>$e->quota ? 'PROVIDER_QUOTA' : 'PROVIDER_RATE_LIMIT', 'message'=>'Prediction service is temporarily unavailable.', 'error_id'=>$errorId, 'retry_after'=>$e->quota ? null : $e->retryAfter]);
             exit;
         }
-        $temporary = $e->getCode() === 503;
+         $upstream = (int)$e->getCode();
+        if (preg_match('/ HTTP (\d{3}):/', $message, $match)) $upstream = (int)$match[1];
+        $temporary = in_array($upstream, [502,503,504], true);
         $status = $temporary ? 503 : ($e instanceof InvalidArgumentException ? 422 : 500);
         if (str_starts_with($message, 'Invalid security token')) $status = 403;
         if ($message === 'Astro Domain not found.') $status = 404;
-        if (preg_match('/ HTTP (\d{3}):/', $message)) $status = 502;
+        if (!$temporary && preg_match('/ HTTP (\d{3}):/', $message)) $status = 502;
         http_response_code($status);
         if ($temporary) header('Retry-After: 15');
 
@@ -440,7 +454,9 @@ if (
             'message' => $temporary
                 ? 'Prediction service is temporarily busy. Please try again shortly.'
                 : 'This section is temporarily unavailable.',
-            'error_id' => $errorId
+            'error_id' => $errorId,
+            'code' => $temporary ? 'PROVIDER_BUSY' : 'PREDICTION_FAILED',
+            'retry_after' => $temporary ? 15 : null
         ], JSON_UNESCAPED_UNICODE |
             JSON_INVALID_UTF8_SUBSTITUTE);
     }

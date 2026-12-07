@@ -574,7 +574,7 @@ function updateStep() {
     $('wizardBar').style.width = Math.max(0, Math.min(100, pct)) + '%'; track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', tr()[3]); track.setAttribute('aria-valuenow', String(Math.max(0, Math.min(100, pct))));
     $('wizardBack').hidden = !wizard || step === 0; $('wizardNext').hidden = !wizard || step >= fields.length - 1;
     $('generate').hidden = wizard && step < fields.length - 1;
-    $('wizardBack').textContent = tr()[0]; $('wizardNext').textContent = tr()[1]; $('generate').textContent = $('lang').value === 'en' ? (config.design_config?.buttonText || tr()[2]) : tr()[2];
+    $('wizardBack').textContent = tr()[0]; $('wizardNext').textContent = tr()[1]; $('generate').textContent = !boot.free && !paidReportId ? 'Continue to Payment' : ($('lang').value === 'en' ? (config.design_config?.buttonText || tr()[2]) : tr()[2]);
 }
 function validField(item) { const { f, w } = item; if (f.disabled) return true; const v = controls.get(f.key)?.(); if (f.type === 'location' && v && !selectedCoords) return false; if (f.required && (v == null || v === '' || v === false || (Array.isArray(v) && !v.length))) return false; return [...w.querySelectorAll('input,select,textarea')].every(n => n.disabled || n.checkValidity()); }
 $('wizardNext').onclick = () => { if (!validField(fields[step])) { $('err').textContent = tr()[12]; return; } $('err').textContent = ''; step++; updateStep(); };
@@ -618,7 +618,7 @@ function sections() {
     });
 }
 
-async function llm(user, signal, languageCode = $('lang').value) {
+async function llmOnce(user, signal, languageCode = $('lang').value) {
     const context = JSON.parse(user);
     context.language_code = languageCode;
     const r = await fetch(boot.endpoint, {
@@ -627,7 +627,7 @@ async function llm(user, signal, languageCode = $('lang').value) {
         cache: 'no-store',
         signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csrf: boot.csrf, context })
+        body: JSON.stringify({ csrf: boot.csrf, report_id: paidReportId, context })
     });
     const raw = await r.text();
     let j;
@@ -642,6 +642,23 @@ async function llm(user, signal, languageCode = $('lang').value) {
     return j.text;
 }
 
+async function llm(user, signal, languageCode) {
+    for (let attempt = 0; ; attempt++) {
+        try { return await llmOnce(user, signal, languageCode); }
+        catch (e) {
+            if (signal.aborted || attempt >= 2 || ['PROVIDER_QUOTA','SESSION_RATE_LIMIT','PREDICTION_FAILED'].includes(e.code) || ![429,502,503,504].includes(e.status)) throw e;
+            const delay = Math.max(2 ** (attempt + 1), Number(e.retryAfter) || 0);
+            if (delay > 30) throw e;
+            $('lc').textContent = languageCode === 'ta' ? 'உங்கள் அறிக்கை தயாராகிறது… மீண்டும் இணைக்கிறோம்.' : 'Preparing your report… reconnecting automatically.';
+            await new Promise((resolve,reject) => {
+                const cancel = () => { clearTimeout(timer); reject(new DOMException('Aborted','AbortError')); };
+                const timer = setTimeout(() => { signal.removeEventListener('abort',cancel); resolve(); }, delay*1000 + Math.random()*500);
+                signal.addEventListener('abort',cancel,{once:true}); if(signal.aborted) cancel();
+            });
+        }
+    }
+}
+
 async function runAll() {
     const { R, A, name, gender, ds } = LAST;
     const S = sections();
@@ -651,6 +668,8 @@ async function runAll() {
     ab = controller;
     const sig = controller.signal;
     $('preds').replaceChildren();
+    $('resumeReport').hidden = true;
+    let complete = false;
     $('preds').style.display = 'block';
     $('ld').style.display = 'block';
     $('lb').style.width = '0%';
@@ -682,18 +701,9 @@ async function runAll() {
                 renderPrediction(body, t.trim() || 'No AI response received.');
             } catch (e) {
                 if (sig.aborted) break;
-                if ([401, 403, 429, 502, 503, 504].includes(e.status)) {
-                    const minutes = Number.isFinite(e.retryAfter) ? Math.max(1, Math.ceil(e.retryAfter / 60)) : null;
-                    body.textContent = languageCodeSnapshot === 'ta'
-                        ? (minutes ? `சேவை தற்காலிகமாக கிடைக்கவில்லை. ${minutes} நிமிடங்கள் கழித்து முயற்சிக்கவும்.` : 'சேவை தற்காலிகமாக கிடைக்கவில்லை. சிறிது நேரம் கழித்து முயற்சிக்கவும்.')
-                        : (minutes ? `Service temporarily unavailable. Try again in ${minutes} minute(s).` : 'Service temporarily unavailable. Please try again later.');
-                    if (e.code === 'SESSION_RATE_LIMIT') body.textContent += languageCodeSnapshot === 'ta' ? ' (வாடிக்கையாளர் கோரிக்கை வரம்பு)' : ' (Customer request limit)';
-                    if (e.code === 'PROVIDER_RATE_LIMIT' || e.code === 'PROVIDER_QUOTA') body.textContent += languageCodeSnapshot === 'ta' ? ' (AI சேவை வரம்பு)' : ' (AI provider limit)';
-                    body.classList.add('unavailable');
-                    break;
-                }
-                body.textContent = ({ ta: 'இந்தப் பகுதிக்கான பலன் தற்போது கிடைக்கவில்லை. மற்ற பகுதிகளைப் படிக்கலாம்.', hi: 'इस भाग का फल अभी उपलब्ध नहीं है। अन्य भाग पढ़ सकते हैं।', te: 'ఈ విభాగపు ఫలితం ప్రస్తుతం అందుబాటులో లేదు.', ml: 'ഈ ഭാഗത്തെ ഫലം ഇപ്പോൾ ലഭ്യമല്ല.', kn: 'ಈ ವಿಭಾಗದ ಫಲ ಸದ್ಯ ಲಭ್ಯವಿಲ್ಲ.' })[languageCodeSnapshot] || 'This section is currently unavailable. Other sections remain available.';
-                body.classList.add('unavailable');
+                body.textContent = languageCodeSnapshot === 'ta' ? 'இந்தப் பகுதி இன்னும் தயாராகவில்லை. உங்கள் அறிக்கையைத் தொடரலாம்.' : 'This section is not ready yet. Resume your report when ready.';
+                $('resumeReport').hidden = false;
+                return;
             }
             if (sig.aborted) break;
             const percent = Math.round((i + 1) / S.length * 100);
@@ -701,14 +711,17 @@ async function runAll() {
             $('lp').textContent = percent + '%';
             $('ln').textContent = (i + 1) + ' / ' + S.length;
         }
+        complete = !sig.aborted;
     } finally {
         if (ab === controller) {
             $('ld').style.display = 'none';
-            $('printReport').hidden = false;
+            $('printReport').hidden = !complete;
+            $('resumeReport').hidden = complete;
             $('generate').disabled = false;
         }
     }
 }
+$('resumeReport').onclick = () => $('f').requestSubmit();
 $('stop').onclick = () => ab && ab.abort();
 
 function render(R, name, place, date, time, gender) {
@@ -767,12 +780,39 @@ function render(R, name, place, date, time, gender) {
     runAll();
 }
 
+let paidReportId = null, paidSnapshot = null, pendingOrder = null, paymentBusy = false;
+async function paymentRequest(data) {
+    const r = await fetch(boot.paymentEndpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:boot.csrf,slug:boot.slug,...data})});
+    const j=await r.json(); if(!r.ok||!j.success)throw Error(j.message||'Payment unavailable');return j;
+}
+async function unlockReport() {
+    if(paymentBusy)return;paymentBusy=true;const btn=$('payUnlock');btn.disabled=true;
+    try {
+        if(!pendingOrder)pendingOrder=await paymentRequest({action:'create',input:submitted,language:$('lang').value});
+        if(pendingOrder.unlocked){paidReportId=pendingOrder.id;paidSnapshot=JSON.stringify([submitted,$('lang').value]);$('payPreview').hidden=true;return true;}
+        $('payPreview').hidden=false;
+        $('payStatus').textContent='₹'+(pendingOrder.amount/100).toFixed(2)+' · Secure checkout';
+        $('payPreview').scrollIntoView({behavior:'smooth'});
+        return false;
+    } finally {paymentBusy=false;btn.disabled=false;}
+}
+$('payUnlock').onclick=()=>{
+    if(!pendingOrder||paymentBusy)return;
+    if(typeof Razorpay!=='function'){$('payStatus').textContent='Checkout unavailable. Reload and try again.';return;}
+    paymentBusy=true;$('payUnlock').disabled=true;
+    const order=pendingOrder;
+    const done=()=>{paymentBusy=false;$('payUnlock').disabled=false;};
+    try {new Razorpay({key:order.key,amount:order.amount,currency:'INR',order_id:order.order,name:'AARADHANAI',handler:async response=>{
+        try {const j=await paymentRequest({action:'verify',id:order.id,...response});paidReportId=j.id;paidSnapshot=order.snapshot;$('payPreview').hidden=true;$('generate').textContent='Generate Prediction';done();$('f').requestSubmit();}catch(e){$('payStatus').textContent=e.message;done();}
+    },modal:{ondismiss:done}}).open();}catch(e){done();$('payStatus').textContent='Checkout unavailable';}
+};
 $('f').onsubmit = async e => {
     e.preventDefault();
     try {
         if (!config) throw Error('Select a saved domain first');
         if (wizard && step < fields.length - 1) { $('wizardNext').click(); return; }
         const invalid = fields.findIndex(i => !validField(i)); if (invalid >= 0) { step = invalid; updateStep(); throw Error(tr()[12]); }
+        if (paymentBusy) return;
         if (ab) ab.abort();
         submitted = Object.fromEntries([...controls].map(([k, get]) => [k, get()]));
         const get = (mapping, keys, type) => {
@@ -792,6 +832,12 @@ $('f').onsubmit = async e => {
         };
         approximateRun = String(time).startsWith('approximate:');
         submitted.birth_time_mode = approximateRun ? 'approximate' : 'exact';
+        const snapshot=JSON.stringify([submitted,$('lang').value]);
+        if(paidSnapshot!==snapshot){
+            if(paymentBusy)return;
+            if(pendingOrder && pendingOrder.snapshot!==snapshot)pendingOrder=null;
+            if(!await unlockReport()){pendingOrder.snapshot=snapshot;return;}
+        }
         document.querySelector('.technical').hidden = approximateRun;
         if (approximateRun) { $('cvn').textContent = name; $('report').style.display = 'block'; $('printReport').hidden = true; LAST = { R: null, A: { now: Date.now() / 864e5 + 2440587.5 }, name, gender: submitted.gender || '', ds: [] }; $('err').textContent = ''; $('generate').disabled = true; $('report').scrollIntoView({ behavior: 'smooth' }); runAll(); return; }
 
