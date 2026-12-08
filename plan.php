@@ -498,6 +498,7 @@ $config = [
             }
         }
     </style>
+<link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/checkout-offers.css?v=reportlang3">
 </head>
 
 <body>
@@ -642,7 +643,7 @@ $config = [
     <script id="astroConfig" type="application/json">
         <?= json_encode(['config' => $config, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
     </script>
-    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=report21" defer></script>
+    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=reportlang3" defer></script>
 </body>
 
 </html>

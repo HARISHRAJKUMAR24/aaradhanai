@@ -1,0 +1,156 @@
+.aa-checkout-dialog {
+    box-sizing: border-box;
+    width: min(92vw, 460px);
+    max-height: 85dvh;
+    overflow: auto;
+    border: 1px solid var(--aa-border, #decba6);
+    border-radius: 20px;
+    padding: 24px;
+    background: var(--aa-surface, #fffdf8);
+    color: var(--aa-paragraph, #351018);
+    box-shadow: 0 24px 80px #0005;
+    font: inherit
+}
+
+.aa-checkout-dialog::backdrop {
+    background: #160d13aa;
+    backdrop-filter: blur(5px)
+}
+
+.aa-checkout-dialog h2,
+.aa-checkout-dialog h3 {
+    margin: 12px 0;
+    color: var(--aa-heading, #50151f)
+}
+
+.aa-checkout-dialog p {
+    margin: 8px 0;
+    line-height: 1.5
+}
+
+.aa-checkout-dialog section {
+    border: 1px dashed var(--aa-border, #decba6);
+    padding: 12px;
+    border-radius: 12px;
+    margin: 12px 0
+}
+
+.aa-checkout-dialog button {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border: 1px solid var(--aa-border, #decba6);
+    border-radius: 10px;
+    background: var(--aa-primary, #50151f);
+    color: white;
+    font: inherit;
+    cursor: pointer
+}
+
+.aa-checkout-dialog button:last-child {
+    background: transparent;
+    color: inherit
+}
+
+@media print {
+    .aa-checkout-dialog {
+        display: none !important
+    }
+}
+
+.aa-checkout-dialog {
+    padding: clamp(18px, 4vw, 30px);
+    width: min(94vw, 490px);
+    border-radius: 24px;
+    overscroll-behavior: contain
+}
+
+.aa-checkout-dialog section {
+    background: color-mix(in srgb, var(--aa-secondary, #c69a48) 9%, var(--aa-surface, #fffdf8));
+    padding: 16px
+}
+
+.aa-checkout-dialog section strong {
+    letter-spacing: 1px;
+    color: var(--aa-heading)
+}
+
+.aa-checkout-dialog button {
+    min-height: 46px;
+    font-weight: 650;
+    transition: transform .18s, box-shadow .18s
+}
+
+.aa-checkout-dialog button:hover {
+    transform: translateY(-1px)
+}
+
+.aa-checkout-dialog section button {
+    background: var(--aa-primary);
+    color: var(--aa-nav-text, #fff);
+    margin-bottom: 0
+}
+
+.aa-checkout-dialog .aa-checkout-total {
+    padding: 16px;
+    border-top: 1px solid var(--aa-border);
+    font-size: 1.4rem
+}
+
+.aa-checkout-dialog .aa-checkout-savings {
+    border: 1px solid var(--aa-border);
+    border-radius: 10px;
+    padding: 10px;
+    color: var(--aa-heading);
+    background: color-mix(in srgb, var(--aa-secondary) 12%, var(--aa-surface));
+    font-weight: 700
+}
+
+.aa-plan #payUnlock {
+    background: linear-gradient(145deg, var(--aa-primary), var(--aa-nav-start));
+    color: var(--aa-nav-text, #fff);
+    border: 1px solid var(--aa-secondary);
+    box-shadow: 0 5px 0 var(--aa-nav-start), 0 10px 24px #0002;
+    border-radius: 14px;
+    min-height: 52px;
+    transition: transform .18s
+}
+
+.aa-plan #payUnlock:active {
+    transform: translateY(3px)
+}
+
+#report[lang=gu] {
+    font-family: 'Noto Sans Gujarati', 'Nirmala UI', 'Shruti', sans-serif
+}
+
+#report[lang=gu] :is(h1, h2, h3, th, td, .chart, .pt, .cover, .report-kicker) {
+    font-family: inherit
+}
+
+#report[lang=gu] .chart .c {
+    overflow-wrap: anywhere
+}
+
+@media print {
+    #report[lang=gu] {
+        font-family: 'Noto Sans Gujarati', 'Nirmala UI', 'Shruti', sans-serif
+    }
+
+    #report .chart {
+        break-inside: avoid
+    }
+
+    .aa-pay-dock {
+        display: none !important
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    .aa-checkout-dialog button,
+    .aa-plan #payUnlock {
+        transition: none
+    }
+}

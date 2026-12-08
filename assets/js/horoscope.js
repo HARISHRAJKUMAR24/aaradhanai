@@ -247,15 +247,32 @@ function locationMessage(key) {
 async function fetchLocations(query, signal) {
     query = String(query || '').normalize('NFC').trim();
     if ([...query].length < 2) return [];
-    const lang = locationLanguage(), key = lang + ':' + query;
+    const lang = locationLanguage(), key = lang + ':' + query.toLocaleLowerCase();
     const cached = locationCache.get(key);
     if (cached && Date.now() - cached.time < 600000) return cached.results;
+    const deadline = Date.now() + 6500;
     async function request(base, params) {
-        const r = await fetch(base + '?' + new URLSearchParams(params), { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
-        if (!r.ok) throw Error('Location service unavailable');
-        const data = await r.json();
-        if (data.error) throw Error('Location service unavailable');
-        return data;
+        if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw Error('Location search timed out');
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        signal.addEventListener('abort', cancel, { once: true });
+        const timeout = setTimeout(cancel, Math.min(remaining, base.includes('photon.komoot.io') ? 2500 : 2200));
+        try {
+            const r = await fetch(base + '?' + new URLSearchParams(params), { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+            if (!r.ok) throw Error('Location service unavailable');
+            const data = await r.json();
+            if (data.error) throw Error('Location service unavailable');
+            return data;
+        } catch (e) {
+            if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+            if (controller.signal.aborted) throw Error('Location search timed out');
+            throw e;
+        } finally {
+            clearTimeout(timeout);
+            signal.removeEventListener('abort', cancel);
+        }
     }
     let results = [], succeeded = false;
     try {
@@ -268,7 +285,7 @@ async function fetchLocations(query, signal) {
         try {
             const base = 'https://www.wikidata.org/w/api.php';
             const common = { format: 'json', origin: '*' };
-            const scriptLang = /[\u0B80-\u0BFF]/u.test(query) ? 'ta' : /[\u0D00-\u0D7F]/u.test(query) ? 'ml' : lang;
+            const scriptLang = /[\u0B80-\u0BFF]/u.test(query) ? 'ta' : /[\u0D00-\u0D7F]/u.test(query) ? 'ml' : /[\u0A80-\u0AFF]/u.test(query) ? 'gu' : lang;
             const data = await request(base, { ...common, action: 'wbsearchentities', search: query, language: scriptLang, uselang: lang, limit: '10', type: 'item' });
             const hits = (data.search || []).filter(x => /^Q[0-9]+$/.test(x.id));
             if (hits.length) {
@@ -450,7 +467,7 @@ function attachLocationAutocomplete(inputEl, onSelect) {
                     closeDropdown();
                 }
             }
-        }, 750);
+        }, locationCache.has(locationLanguage() + ':' + q.normalize('NFC').toLocaleLowerCase()) ? 0 : 150);
     };
     inputEl.addEventListener('compositionstart', () => { composing = true; version++; clearTimeout(timer); reqController?.abort(); onSelect(null); closeDropdown(); });
     inputEl.addEventListener('compositionend', () => { composing = false; handleInput(); });
@@ -479,6 +496,29 @@ function attachLocationAutocomplete(inputEl, onSelect) {
     });
 }
 
+
+function aaReportLanguage() { return document.getElementById('lang')?.value || 'en'; }
+let aaReportDictionary;
+function aaReportWords() {
+    if (aaReportDictionary) return aaReportDictionary;
+    const gu = { "Birth chart & calculation details": "જન્મકુંડળી અને ગણતરીની વિગતો", "Birth Profile & Panchanga / பஞ்சாங்கம்": "જન્મ વિગતો અને પંચાંગ", "Rasi & Navamsa / ராசி & நவாம்சம்": "રાશિ અને નવાંશ", "Rasi — D1": "રાશિ — D1", "Navamsa — D9": "નવાંશ — D9", "Planetary Positions / கிரக நிலைகள்": "ગ્રહોની સ્થિતિ", "Yogas & Doshas / யோகங்கள் & தோஷங்கள்": "યોગ અને દોષ", "Vimshottari Dasha / விம்சோத்தரி தசை": "વિંશોત્તરી દશા", "Bhukti / புக்தி (all dashas)": "અંતર્દશા (બધી દશાઓ)", "Name / பெயர்": "નામ", "Date / Time": "જન્મ તારીખ / સમય", "Place / இடம்": "જન્મ સ્થળ", "Ayanamsa / அயனாம்சம்": "અયનાંશ", "Lagna / லக்கினம்": "લગ્ન", "Lagna lord / அதிபதி": "લગ્ન સ્વામી", "Rasi / ராசி": "રાશિ", "Nakshatra / நட்சத்திரம்": "નક્ષત્ર", "Tithi / திதி": "તિથિ", "Karana / கரணம்": "કરણ", "Nithya Yoga / யோகம்": "નિત્ય યોગ", "Vara / கிழமை": "વાર", "Sun / சூரியன்": "સૂર્ય", "Planet / கிரகம்": "ગ્રહ", "Longitude": "રેખાંશ", "Rasi": "રાશિ", "House": "ભાવ", "In sign": "રાશિમાં અંશ", "Nakshatra": "નક્ષત્ર", "Pada": "ચરણ", "Navamsa": "નવાંશ", "Yoga / Dosha": "યોગ / દોષ", "Reason": "કારણ", "Type": "પ્રકાર", "Mahadasha / தசை": "મહાદશા", "Start": "શરૂઆત", "End": "અંત", "Years": "વર્ષ", "Yes": "હા", "Dosha": "દોષ", "TRADITIONAL VEDIC ASTROLOGY": "પરંપરાગત વૈદિક જ્યોતિષ", "PERSONAL HOROSCOPE REPORT": "વ્યક્તિગત જન્મકુંડળી", "Edit birth details": "જન્મ વિગતો સુધારો", "Traditional astrological interpretation · Approximate calculations · Not a guarantee of future events.": "પરંપરાગત જ્યોતિષીય અર્થઘટન · અંદાજિત ગણતરી · ભવિષ્યની ખાતરી નથી.", "Current Elarai Sani Status": "વર્તમાન સાડા સાતીની સ્થિતિ", "Elarai Sani Parigaram": "સાડા સાતીના પરંપરાગત ઉપાય", "Elarai Sani Prediction": "સાડા સાતીનું ફળકથન", "(வ) = வக்ரம் / retrograde. Rahu = mean node. Houses are whole-sign from Lagna.": "(વ) = વક્રી. રાહુ મધ્યમ પાત છે. ભાવ લગ્નથી પૂર્ણ રાશિ પ્રમાણે છે.", "சுக்ல பக்ஷம்": "શુક્લ પક્ષ", "கிருஷ்ண பக்ஷம்": "કૃષ્ણ પક્ષ", "பௌர்ணமி": "પૂર્ણિમા", "அமாவாசை": "અમાવસ્યા", "லக்கினம்": "લગ્ન", " (வ)": " (વ)", "ராசி": "રાશિ", "நவாம்சம்": "નવાંશ", "ல": "લ", "Lahiri": "લાહિરી" };
+    const en = {}; const ta = {};
+    for (const k of Object.keys(gu)) { if (k.includes(' / ')) { const a = k.split(' / '); en[k] = a[0]; ta[k] = a[1]; } }
+    const gp = { "Sun": "સૂર્ય", "Moon": "ચંદ્ર", "Mars": "મંગળ", "Mercury": "બુધ", "Jupiter": "ગુરુ", "Venus": "શુક્ર", "Saturn": "શનિ", "Rahu": "રાહુ", "Ketu": "કેતુ" };
+    const ga = { "RA": ["મેષ", "વૃષભ", "મિથુન", "કર્ક", "સિંહ", "કન્યા", "તુલા", "વૃશ્ચિક", "ધનુ", "મકર", "કુંભ", "મીન"], "NK": ["અશ્વિની", "ભરણી", "કૃત્તિકા", "રોહિણી", "મૃગશીર્ષ", "આર્દ્રા", "પુનર્વસુ", "પુષ્ય", "આશ્લેષા", "મઘા", "પૂર્વાફાલ્ગુની", "ઉત્તરાફાલ્ગુની", "હસ્ત", "ચિત્રા", "સ્વાતિ", "વિશાખા", "અનુરાધા", "જ્યેષ્ઠા", "મૂળ", "પૂર્વાષાઢા", "ઉત્તરાષાઢા", "શ્રવણ", "ધનિષ્ઠા", "શતભિષા", "પૂર્વાભાદ્રપદ", "ઉત્તરાભાદ્રપદ", "રેવતી"], "VA": ["રવિવાર", "સોમવાર", "મંગળવાર", "બુધવાર", "ગુરુવાર", "શુક્રવાર", "શનિવાર"], "TI": ["પ્રતિપદા", "દ્વિતીયા", "તૃતીયા", "ચતુર્થી", "પંચમી", "ષષ્ઠી", "સપ્તમી", "અષ્ટમી", "નવમી", "દશમી", "એકાદશી", "દ્વાદશી", "ત્રયોદશી", "ચતુર્દશી"], "KA": ["બવ", "બાલવ", "કૌલવ", "તૈતિલ", "ગર", "વણિજ", "વિષ્ટિ"], "YG": ["વિષ્કંભ", "પ્રીતિ", "આયુષ્માન", "સૌભાગ્ય", "શોભન", "અતિગંડ", "સુકર્મા", "ધૃતિ", "શૂલ", "ગંડ", "વૃદ્ધિ", "ધ્રુવ", "વ્યાઘાત", "હર્ષણ", "વજ્ર", "સિદ્ધિ", "વ્યતિપાત", "વરીયાન", "પરિઘ", "શિવ", "સિદ્ધ", "સાધ્ય", "શુભ", "શુક્લ", "બ્રહ્મ", "ઇન્દ્ર", "વૈધૃતિ"] };
+    const ea = { RA: RAE, NK: NKE, VA: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], TI: ['Pratipada', 'Dvitiya', 'Tritiya', 'Chaturthi', 'Panchami', 'Shashthi', 'Saptami', 'Ashtami', 'Navami', 'Dashami', 'Ekadashi', 'Dvadashi', 'Trayodashi', 'Chaturdashi'], KA: ['Bava', 'Balava', 'Kaulava', 'Taitila', 'Gara', 'Vanija', 'Vishti'], YG: YG };
+    const originals = { RA, NK, VA, TI, KA, YG };
+    for (const k of Object.keys(originals)) originals[k].forEach((v, i) => { gu[v] = ga[k][i]; en[v] = ea[k][i]; });
+    for (const k of Object.keys(PT)) { gu[PT[k]] = gp[k]; gu[k] = gp[k]; en[PT[k]] = k; ta[k] = PT[k]; }
+    Object.assign(gu, { 'கிம்ஸ்துக்னம்': 'કિંસ્તુઘ્ન', 'சகுனி': 'શકુનિ', 'சதுஷ்பாதம்': 'ચતુષ્પદ', 'நாகவம்': 'નાગ', 'புத ஆதித்ய யோகம் / Budhaditya': 'બુધાદિત્ય યોગ', 'ராஜ யோகம் / Raja yoga': 'રાજયોગ', 'கஜகேசரி யோகம் / Gajakesari': 'ગજકેસરી યોગ', 'சந்திர மங்கள யோகம் / Chandra-Mangala': 'ચંદ્ર મંગળ યોગ', 'கேமத்துரும தோஷம் / Kemadruma': 'કેમદ્રુમ દોષ', 'காலசர்ப்ப தோஷம் / Kala Sarpa': 'કાલસર્પ દોષ', 'செவ்வாய் தோஷம் / Mars (Kuja) dosha': 'મંગળ દોષ', 'ஏழரைச் சனி / Sade Sati (running now)': 'વર્તમાન સાડા સાતી', 'Sun+Mercury together: intelligence, skill': 'સૂર્ય અને બુધ સાથે: બુદ્ધિ અને કુશળતા', 'Moon+Mars together: earning ability, boldness': 'ચંદ્ર અને મંગળ સાથે: કમાણીની ક્ષમતા અને સાહસ', 'Jupiter in a kendra from Moon: fame, wisdom, respect': 'ચંદ્રથી કેન્દ્રમાં ગુરુ: પ્રતિષ્ઠા અને જ્ઞાન', 'No planet beside the Moon: mental restlessness, ups and downs in support': 'ચંદ્રની બાજુમાં ગ્રહ નથી', 'All planets hemmed between Rahu and Ketu': 'બધા ગ્રહો રાહુ અને કેતુ વચ્ચે', 'No major classical yoga/dosha detected by the rules coded here': 'આ નિયમો મુજબ મુખ્ય યોગ કે દોષ મળ્યો નથી' });
+    Object.assign(gu, { 'Ruchaka (Pancha Mahapurusha)': 'રુચક મહાપુરુષ યોગ', 'Bhadra (Pancha Mahapurusha)': 'ભદ્ર મહાપુરુષ યોગ', 'Hamsa (Pancha Mahapurusha)': 'હંસ મહાપુરુષ યોગ', 'Malavya (Pancha Mahapurusha)': 'માલવ્ય મહાપુરુષ યોગ', 'Sasa (Pancha Mahapurusha)': 'શશ મહાપુરુષ યોગ', 'Current Elarai Sani Status and Period': 'વર્તમાન સાડા સાતીની સ્થિતિ અને સમયગાળો' });
+    Object.assign(en, { 'ல': 'Asc', 'லக்கினம்': 'Ascendant', 'ராசி': 'Rasi', 'நவாம்சம்': 'Navamsa', 'சுக்ல பக்ஷம்': 'Shukla Paksha', 'கிருஷ்ண பக்ஷம்': 'Krishna Paksha', 'பௌர்ணமி': 'Full moon', 'அமாவாசை': 'New moon', ' (வ)': ' (R)' });
+    return aaReportDictionary = { gu, en, ta };
+}
+function aaReportText(v) { const lang = aaReportLanguage(); const dict = aaReportWords()[lang] || {}; return dict[v] ?? v; }
+function aaReportReason(v) { if (aaReportLanguage() !== 'gu') return v; let m; if (m = v.match(/^Kendra lord (\w+) with trikona lord (\w+)$/)) return 'કેન્દ્ર સ્વામી ' + aaReportText(m[1]) + ' સાથે ત્રિકોણ સ્વામી ' + aaReportText(m[2]); if (m = v.match(/^(\w+) strong in a kendra$/)) return aaReportText(m[1]) + ' કેન્દ્રમાં બળવાન'; if (m = v.match(/^Mars in house (\d+) from Lagna$/)) return 'લગ્નથી ' + m[1] + 'મા ભાવમાં મંગળ'; if (m = v.match(/^Transit Saturn in (\w+) near natal Moon$/)) return 'જન્મ ચંદ્ર નજીક ' + aaReportText(RA[RAE.indexOf(m[1])]) + ' રાશિમાં શનિનું ગોચર'; return aaReportText(v); }
+function aaReportStatic() { document.querySelectorAll('#report .report-kicker,#report .report-toolbar span,#report .report-toolbar a,#report .technical h2,#report .technical h3,#report .report-disclaimer,#reportDomain').forEach(el => { if (!el.dataset.originalText) el.dataset.originalText = el.textContent.trim(); el.textContent = aaReportText(el.dataset.originalText); }); document.getElementById('report').lang = aaReportLanguage(); }
+
 function chart(el, sign, lgSign, title) {
     el.innerHTML = '';
     HOME.forEach((p, i) => {
@@ -486,14 +526,14 @@ function chart(el, sign, lgSign, title) {
         c.className = 'c' + (i === lgSign ? ' lg' : '');
         c.style.gridRow = p[0] + 1;
         c.style.gridColumn = p[1] + 1;
-        const pl = Object.keys(sign).filter(k => sign[k] === i).map(k => PA[k]);
-        if (i === lgSign) pl.unshift('ல');
-        c.innerHTML = '<b>' + pl.join(' ') + '</b><i>' + RA[i] + '</i>';
+        const pl = Object.keys(sign).filter(k => sign[k] === i).map(k => aaReportLanguage() === 'gu' ? ({ Sun: 'સૂ', Moon: 'ચં', Mars: 'મં', Mercury: 'બુ', Jupiter: 'ગુ', Venus: 'શુ', Saturn: 'શ', Rahu: 'રા', Ketu: 'કે' })[k] : aaReportLanguage() === 'en' ? k : PA[k]);
+        if (i === lgSign) pl.unshift(aaReportText('ல'));
+        c.innerHTML = '<b>' + pl.join(' ') + '</b><i>' + aaReportText(RA[i]) + '</i>';
         el.appendChild(c);
     });
     const m = document.createElement('div');
     m.className = 'c mid';
-    m.innerHTML = title;
+    m.innerHTML = aaReportText(title.split('<br>')[0]) + '<br>' + title.split('<br>')[1];
     el.appendChild(m);
 }
 
@@ -771,7 +811,7 @@ async function runAll() {
             const panel = document.createElement('section');
             panel.className = 'panel pred';
             const h = document.createElement('h2');
-            h.textContent = S[i][0];
+            h.textContent = aaReportText(S[i][0]);
             const body = document.createElement('div');
             body.className = 'pt';
             panel.append(h, body);
@@ -818,6 +858,7 @@ $('resumeReport').onclick = () => { restoringReport = false; $('f').requestSubmi
 
 
 function render(R, name, place, date, time, gender) {
+    aaReportStatic();
     const mo = R.P.Moon.l,
         mn = nak(mo),
         sn = nak(R.P.Sun.l),
@@ -825,45 +866,45 @@ function render(R, name, place, date, time, gender) {
         ms = Math.floor(mo / 30),
         ln = nak(R.lg),
         A = analyse(R);
-    const tn = R.ti <= 15 ? 'சுக்ல பக்ஷம் — ' + (R.ti == 15 ? 'பௌர்ணமி' : TI[R.ti - 1]) : 'கிருஷ்ண பக்ஷம் — ' + (R.ti == 30 ? 'அமாவாசை' : TI[R.ti - 16]);
+    const tn = R.ti <= 15 ? aaReportText('சுக்ல பக்ஷம்') + ' — ' + (R.ti == 15 ? aaReportText('பௌர்ணமி') : aaReportText(TI[R.ti - 1])) : aaReportText('கிருஷ்ண பக்ஷம்') + ' — ' + (R.ti == 30 ? aaReportText('அமாவாசை') : aaReportText(TI[R.ti - 16]));
     const rows = [
         ['Name / பெயர்', name],
         ['Date / Time', date + ' · ' + time],
         ['Place / இடம்', place],
-        ['Ayanamsa / அயனாம்சம்', dms(ayan(R.jd)) + ' (Lahiri)'],
-        ['Lagna / லக்கினம்', RA[ls] + ' / ' + RAE[ls] + ' · ' + dms(R.lg % 30) + ' · ' + NK[ln.i] + ' ' + ln.pada],
-        ['Lagna lord / அதிபதி', LORD[ls]],
-        ['Rasi / ராசி', RA[ms] + ' / ' + RAE[ms] + ' — ' + LORD[ms]],
-        ['Nakshatra / நட்சத்திரம்', NK[mn.i] + ' (' + NKE[mn.i] + ') — Pada ' + mn.pada],
+        ['Ayanamsa / அயனாம்சம்', dms(ayan(R.jd)) + ' (' + aaReportText('Lahiri') + ')'],
+        ['Lagna / லக்கினம்', aaReportText(RA[ls]) + ' · ' + dms(R.lg % 30) + ' · ' + aaReportText(NK[ln.i]) + ' ' + ln.pada],
+        ['Lagna lord / அதிபதி', aaReportText(LORD[ls])],
+        ['Rasi / ராசி', aaReportText(RA[ms]) + ' — ' + aaReportText(LORD[ms])],
+        ['Nakshatra / நட்சத்திரம்', aaReportText(NK[mn.i]) + ' — ' + aaReportText('Pada') + ' ' + mn.pada],
         ['Tithi / திதி', tn],
         ['Karana / கரணம்', R.ka],
         ['Nithya Yoga / யோகம்', R.yg],
-        ['Vara / கிழமை', VA[R.wd]],
-        ['Sun / சூரியன்', RA[Math.floor(R.P.Sun.l / 30)] + ' — ' + NK[sn.i]]
+        ['Vara / கிழமை', aaReportText(VA[R.wd])],
+        ['Sun / சூரியன்', aaReportText(RA[Math.floor(R.P.Sun.l / 30)]) + ' — ' + aaReportText(NK[sn.i])]
     ];
     $('prof').replaceChildren();
     rows.forEach(r => {
         const tr = $('prof').insertRow();
         const th = document.createElement('th');
-        th.textContent = r[0];
+        th.textContent = aaReportText(r[0]);
         tr.append(th);
-        tr.insertCell().textContent = r[1];
+        tr.insertCell().textContent = [name, place].includes(r[1]) ? r[1] : aaReportText(r[1]);
     });
     const nv = {};
     for (const k in R.P) nv[k] = Math.floor(R.P[k].l * 9 / 30) % 12;
     chart($('d1'), A.sg, ls, 'ராசி<br>D1');
     chart($('d9'), nv, Math.floor(R.lg * 9 / 30) % 12, 'நவாம்சம்<br>D9');
-    $('pl_t').innerHTML = '<tr><th>Planet / கிரகம்</th><th>Longitude</th><th>Rasi</th><th>House</th><th>In sign</th><th>Nakshatra</th><th>Pada</th><th>Navamsa</th></tr>' + [
+    $('pl_t').innerHTML = '<tr><th>' + aaReportText('Planet / கிரகம்') + '</th><th>' + aaReportText('Longitude') + '</th><th>' + aaReportText('Rasi') + '</th><th>' + aaReportText('House') + '</th><th>' + aaReportText('In sign') + '</th><th>' + aaReportText('Nakshatra') + '</th><th>' + aaReportText('Pada') + '</th><th>' + aaReportText('Navamsa') + '</th></tr>' + [
         ['Lagna', R.lg]
     ].concat(Object.keys(R.P).map(k => [k, R.P[k].l])).map(([k, l]) => {
         const n = nak(l);
-        return '<tr><td>' + (k === 'Lagna' ? 'லக்கினம்' : PT[k]) + (R.P[k] && R.P[k].r && k !== 'Rahu' && k !== 'Ketu' ? ' (வ)' : '') + '</td><td>' + dms(l) + '</td><td>' + RA[Math.floor(l / 30)] + '</td><td>' + (k === 'Lagna' ? 1 : A.hs[k]) + '</td><td>' + dms(l % 30) + '</td><td>' + NK[n.i] + '</td><td>' + n.pada + '</td><td>' + RA[Math.floor(l * 9 / 30) % 12] + '</td></tr>';
+        return '<tr><td>' + (k === 'Lagna' ? aaReportText('லக்கினம்') : aaReportText(PT[k])) + (R.P[k] && R.P[k].r && k !== 'Rahu' && k !== 'Ketu' ? aaReportText(' (வ)') : '') + '</td><td>' + dms(l) + '</td><td>' + aaReportText(RA[Math.floor(l / 30)]) + '</td><td>' + (k === 'Lagna' ? 1 : A.hs[k]) + '</td><td>' + dms(l % 30) + '</td><td>' + aaReportText(NK[n.i]) + '</td><td>' + n.pada + '</td><td>' + aaReportText(RA[Math.floor(l * 9 / 30) % 12]) + '</td></tr>';
     }).join('');
-    $('refnote').textContent = '(வ) = வக்ரம் / retrograde. Rahu = mean node. Houses are whole-sign from Lagna.';
-    $('yg').innerHTML = '<tr><th>Yoga / Dosha</th><th>Reason</th><th>Type</th></tr>' + A.y.map(a => '<tr><td>' + a[0] + '</td><td>' + a[1] + '</td><td>' + a[2] + '</td></tr>').join('');
+    $('refnote').textContent = aaReportText('(வ) = வக்ரம் / retrograde. Rahu = mean node. Houses are whole-sign from Lagna.');
+    $('yg').innerHTML = '<tr><th>' + aaReportText('Yoga / Dosha') + '</th><th>' + aaReportText('Reason') + '</th><th>' + aaReportText('Type') + '</th></tr>' + A.y.map(a => '<tr><td>' + aaReportText(a[0]) + '</td><td>' + aaReportReason(a[1]) + '</td><td>' + aaReportText(a[2]) + '</td></tr>').join('');
     const ds = dashas(mo, R.jd);
-    $('ds').innerHTML = '<tr><th>Mahadasha / தசை</th><th>Start</th><th>End</th><th>Years</th></tr>' + ds.map(d => '<tr' + (A.now >= d.st && A.now < d.en ? ' class="hl"' : '') + '><td>' + PT[d.L] + ' / ' + d.L + '</td><td>' + fd(d.st) + '</td><td>' + fd(d.en) + '</td><td>' + d.y + '</td></tr>').join('');
-    $('bh').innerHTML = ds.map(d => '<div><b>' + PT[d.L] + '</b><table>' + bhuktis(d).map(b => '<tr' + (A.now >= b.st && A.now < b.en ? ' class="hl"' : '') + '><td>' + PT[b.L] + '</td><td>' + fd(b.st) + '</td><td>' + fd(b.en) + '</td></tr>').join('') + '</table></div>').join('');
+    $('ds').innerHTML = '<tr><th>' + aaReportText('Mahadasha / தசை') + '</th><th>' + aaReportText('Start') + '</th><th>' + aaReportText('End') + '</th><th>' + aaReportText('Years') + '</th></tr>' + ds.map(d => '<tr' + (A.now >= d.st && A.now < d.en ? ' class="hl"' : '') + '><td>' + aaReportText(PT[d.L]) + '</td><td>' + fd(d.st) + '</td><td>' + fd(d.en) + '</td><td>' + d.y + '</td></tr>').join('');
+    $('bh').innerHTML = ds.map(d => '<div><b>' + aaReportText(PT[d.L]) + '</b><table>' + bhuktis(d).map(b => '<tr' + (A.now >= b.st && A.now < b.en ? ' class="hl"' : '') + '><td>' + aaReportText(PT[b.L]) + '</td><td>' + fd(b.st) + '</td><td>' + fd(b.en) + '</td></tr>').join('') + '</table></div>').join('');
     $('cvn').textContent = name;
     $('report').style.display = 'block';
     $('printReport').hidden = true;
@@ -891,24 +932,49 @@ async function unlockReport() {
         $('payPreview').hidden = false;
         $('payUnlock').textContent = 'Pay ₹' + (pendingOrder.amount / 100).toFixed(2) + ' & Unlock';
         $('payStatus').textContent = 'Secure checkout';
+        const quote = await paymentRequest({ action: 'quote', id: pendingOrder.id });
+        $('payUnlock').textContent = 'Pay ₹' + (quote.summary.total / 100).toFixed(2) + ' & Unlock';
 
         return false;
     } finally { paymentBusy = false; btn.disabled = false; }
+}
+function aaCheckoutDialog(q, cancelOnly = false) {
+    return new Promise(resolve => {
+        const d = document.createElement('dialog'); d.className = 'aa-checkout-dialog';
+        const node = (tag, text, parent = d) => { const e = document.createElement(tag); e.textContent = text; parent.append(e); return e; };
+        const button = (text, fn, parent = d) => { const e = node('button', text, parent); e.type = 'button'; e.onclick = fn; return e; };
+        let selected = q?.offers?.filter(o => o.auto).sort((a, b) => b.discount - a.discount)[0] || null;
+        const finish = v => { d.close(); d.remove(); resolve(v); };
+        const confirmCancel = () => { d.replaceChildren(); node('h2', 'Cancel payment?'); node('p', 'Your report remains saved.'); button('Continue payment', () => cancelOnly ? finish(true) : draw()); button('Cancel payment', () => finish(null)); };
+        const money = n => '₹' + (n / 100).toFixed(2);
+        function draw() {
+            d.replaceChildren(); node('h2', 'Available offers'); node('p', 'Choose an eligible coupon for this report.');
+            for (const o of q.offers) { const row = node('section', ''); node('strong', o.code, row); node('p', o.name + ' · Save ' + money(o.discount) + (o.auto ? ' · Loyalty' : ''), row); button(selected?.id === o.id ? 'Remove' : 'Apply', () => { selected = selected?.id === o.id ? null : o; draw(); }, row); }
+            const t = selected?.summary || q.summary; node('h3', 'Payment summary'); node('p', 'Report price: ' + money(t.base)); node('p', 'Discount: −' + money(t.discount)); node('p', 'GST (' + t.rate + '% ' + (t.type || '') + '): ' + money(t.tax)); if (t.discount > 0) { const savings = node('p', 'You save ' + money(t.discount)); savings.className = 'aa-checkout-savings'; } const total = node('h3', 'Total payable: ' + money(t.total)); total.className = 'aa-checkout-total'; button('Continue to Pay ' + money(t.total), () => finish({ coupon_id: selected?.id || 0, expected_total: t.total })); button('Ignore coupon & continue', () => finish({ coupon_id: 0, expected_total: q.summary.total })); button('Back', confirmCancel);
+        }
+        d.addEventListener('cancel', e => { e.preventDefault(); confirmCancel(); }); document.body.append(d); if (cancelOnly) confirmCancel(); else draw(); d.showModal();
+    });
 }
 $('payUnlock').onclick = async () => {
     if (!pendingOrder || paymentBusy) return;
     if (typeof Razorpay !== 'function') { $('payStatus').textContent = 'Checkout unavailable. Reload and try again.'; return; }
     paymentBusy = true; $('payUnlock').disabled = true;
-    let order = pendingOrder; if (ab) ab.abort();
-    try { if (!order.order) { Object.assign(order, await paymentRequest({ action: 'order', id: order.id })); } } catch (e) { paymentBusy = false; $('payUnlock').disabled = false; $('payStatus').textContent = e.message; return; }
-    const done = () => { paymentBusy = false; $('payUnlock').disabled = false; };
+    const order = pendingOrder; const done = () => { paymentBusy = false; $('payUnlock').disabled = false; };
     try {
+        const q = await paymentRequest({ action: 'quote', id: order.id });
+        if (q.unlocked) { done(); location.replace(aaReportUrl(order.id)); return; }
+        const choice = q.offers.length ? await aaCheckoutDialog(q) : { coupon_id: 0, expected_total: q.summary.total };
+        if (!choice) { done(); return; }
+        Object.assign(order, await paymentRequest({ action: 'order', id: order.id, ...choice }));
+        if (order.unlocked) { done(); location.replace(aaReportUrl(order.id)); return; }
+        $('payUnlock').textContent = 'Pay ₹' + (order.amount / 100).toFixed(2) + ' & Unlock';
+        if (ab) ab.abort();
         new Razorpay({
             key: order.key, amount: order.amount, currency: 'INR', order_id: order.order, name: 'AARADHANAI', handler: async response => {
-                try { const j = await paymentRequest({ action: 'verify', id: order.id, ...response }); paidReportId = j.id; paidSnapshot = order.snapshot; $('payPreview').hidden = true; $('generate').textContent = 'Generate Prediction'; done(); location.replace(aaReportUrl(paidReportId || pendingOrder?.id)); } catch (e) { $('payStatus').textContent = e.message; done(); }
-            }, modal: { ondismiss: done }
+                try { const j = await paymentRequest({ action: 'verify', id: order.id, ...response }); paidReportId = j.id; paidSnapshot = order.snapshot; $('payPreview').hidden = true; done(); location.replace(aaReportUrl(j.id)); } catch (e) { $('payStatus').textContent = e.message; done(); }
+            }, modal: { ondismiss: async () => { const retry = await aaCheckoutDialog(null, true); done(); if (retry) $('payUnlock').click(); } }
         }).open();
-    } catch (e) { done(); $('payStatus').textContent = 'Checkout unavailable'; }
+    } catch (e) { done(); $('payStatus').textContent = e.message; }
 };
 $('f').noValidate = true;
 $('f').onsubmit = async e => {
@@ -949,7 +1015,7 @@ $('f').onsubmit = async e => {
             if (!await unlockReport()) { pendingOrder.snapshot = snapshot; }
         }
         document.querySelector('.technical').hidden = approximateRun;
-        if (approximateRun) { $('cvn').textContent = name; $('report').style.display = 'block'; $('printReport').hidden = true; LAST = { R: null, A: { now: Date.now() / 864e5 + 2440587.5 }, name, gender: submitted.gender || '', ds: [] }; $('err').textContent = ''; $('generate').disabled = true; $('report').scrollIntoView({ behavior: 'smooth' }); runAll(); return; }
+        if (approximateRun) { aaReportStatic(); $('cvn').textContent = name; $('report').style.display = 'block'; $('printReport').hidden = true; LAST = { R: null, A: { now: Date.now() / 864e5 + 2440587.5 }, name, gender: submitted.gender || '', ds: [] }; $('err').textContent = ''; $('generate').disabled = true; $('report').scrollIntoView({ behavior: 'smooth' }); runAll(); return; }
 
 
         const [y, m, d] = date.split('-').map(Number),
