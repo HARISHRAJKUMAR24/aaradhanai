@@ -1,4 +1,3 @@
-
 Options -Indexes -MultiViews
 
 DirectoryIndex index.php
@@ -10,54 +9,88 @@ RewriteBase /aaradhanai.in/
 # SECURITY
 # ==========================================
 
-# Block direct access to private directories
-RewriteRule ^(?:config|includes)(?:/|$) - [F,L,NC]
+# Block unsafe HTTP methods
+RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK)$ [NC]
+RewriteRule ^ - [F,L]
 
-# Block hidden files
+# Block direct access to private directories
+RewriteRule ^(?:config|includes|database|workers)(?:/|$) - [F,L,NC]
+
+# Block hidden files and directories
 RewriteRule (^|/)\. - [F,L]
 
 # Block sensitive files
 RewriteRule \.(sql|log|ini|env|bak|conf)$ - [F,L,NC]
 
-# Block unsafe HTTP methods
-RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK)$ [NC]
-RewriteRule ^ - [F,L]
+<FilesMatch "(?i)^(composer\.(json|lock)|package(-lock)?\.json)$">
+    Require all denied
+</FilesMatch>
 
 # ==========================================
 # CLEAN HOME URL
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$
-RewriteCond %{THE_REQUEST} "\s/+[^?\s]*index\.php(?:[?\s])" [NC]
-RewriteRule ^index\.php$ ./ [R=302,L]
+RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/index\.php[?\s]" [NC]
+RewriteRule ^index\.php$ /aaradhanai.in/ [R=302,L,NE]
 
 # ==========================================
 # CLEAN CUSTOMER ENTRY URL
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$
-RewriteCond %{THE_REQUEST} "\s/+[^?\s]*start\.php\?slug=([a-z0-9][a-z0-9-]{0,149})\s" [NC]
-RewriteRule ^start\.php$ start/%1 [R=302,L,NE,QSD]
+RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/start\.php[?\s]" [NC]
+RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
+RewriteRule ^start\.php$ /aaradhanai.in/start/%1 [R=302,L,NE,QSD]
 
 # ==========================================
 # CLEAN PREDICTION URL
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$
-RewriteCond %{THE_REQUEST} "\s/+[^?\s]*plan\.php\?slug=([a-z0-9][a-z0-9-]{0,149})\s" [NC]
-RewriteRule ^plan\.php$ plan/%1 [R=302,L,NE,QSD]
+RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/plan\.php[?\s]" [NC]
+RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
+RewriteRule ^plan\.php$ /aaradhanai.in/plan/%1 [R=302,L,NE,QSD]
 
 # ==========================================
-# CLEAN DYNAMIC PAGE URL
+# CLEAN REPORT URL WITH REPORT ID
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$
-RewriteCond %{THE_REQUEST} "\s/+[^?\s]*page\.php\?slug=([a-z0-9][a-z0-9-]{0,199})\s" [NC]
-RewriteRule ^page\.php$ page/%1 [R=302,L,NE,QSD]
+RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/report\.php[?\s]" [NC]
+RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})&id=([0-9]+)$
+RewriteRule ^report\.php$ /aaradhanai.in/report/%1?id=%2 [R=302,L,NE]
+
+# Support ID before slug
+RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/report\.php[?\s]" [NC]
+RewriteCond %{QUERY_STRING} ^id=([0-9]+)&slug=([a-z0-9][a-z0-9-]{0,149})$
+RewriteRule ^report\.php$ /aaradhanai.in/report/%2?id=%1 [R=302,L,NE]
+
+# ==========================================
+# CLEAN REPORT URL WITHOUT REPORT ID
+# ==========================================
+
+RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/report\.php[?\s]" [NC]
+RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
+RewriteRule ^report\.php$ /aaradhanai.in/report/%1 [R=302,L,NE,QSD]
+
+# ==========================================
+# CLEAN DYNAMIC WEBSITE PAGE URL
+# ==========================================
+
+RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/page\.php[?\s]" [NC]
+RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,199})$
+RewriteRule ^page\.php$ /aaradhanai.in/page/%1 [R=302,L,NE,QSD]
 
 # ==========================================
 # EXISTING FILES AND DIRECTORIES
 # ==========================================
+
+# Allow AJAX endpoints, CSS, JS, images,
+# fonts and other existing public files.
 
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
@@ -67,22 +100,47 @@ RewriteRule ^ - [L]
 # CUSTOMER ENTRY ROUTE
 # ==========================================
 
-RewriteRule ^start/([a-z0-9][a-z0-9-]{0,149})/?$ start.php?slug=$1 [END]
+RewriteRule ^start/([a-z0-9][a-z0-9-]{0,149})/?$ start.php?slug=$1 [QSA,END]
 
 # ==========================================
 # PREDICTION ROUTE
 # ==========================================
 
-RewriteRule ^plan/([a-z0-9][a-z0-9-]{0,149})/?$ plan.php?slug=$1 [END]
+RewriteRule ^plan/([a-z0-9][a-z0-9-]{0,149})/?$ plan.php?slug=$1 [QSA,END]
+
+# ==========================================
+# REPORT ROUTE
+# ==========================================
+
+# QSA preserves the report ID from the URL.
+RewriteRule ^report/([a-z0-9][a-z0-9-]{0,149})/?$ report.php?slug=$1 [QSA,END]
 
 # ==========================================
 # DYNAMIC WEBSITE PAGE ROUTE
 # ==========================================
 
-RewriteRule ^page/([a-z0-9][a-z0-9-]{0,199})/?$ page.php?slug=$1 [END]
+RewriteRule ^page/([a-z0-9][a-z0-9-]{0,199})/?$ page.php?slug=$1 [QSA,END]
 
 # ==========================================
 # SHORT ASTRO DOMAIN SLUG REDIRECT
 # ==========================================
 
-RewriteRule ^([a-z0-9][a-z0-9-]{0,149})/?$ plan/$1 [R=302,L]
+RewriteRule ^([a-z0-9][a-z0-9-]{0,149})/?$ /aaradhanai.in/plan/$1 [R=302,L,NE]
+
+# ==========================================
+# SECURITY HEADERS
+# ==========================================
+
+<IfModule mod_headers.c>
+
+    Header always set X-Content-Type-Options "nosniff"
+
+    Header always set X-Frame-Options "SAMEORIGIN"
+
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    Header always set X-XSS-Protection "0"
+
+    Header always unset X-Powered-By
+
+</IfModule>

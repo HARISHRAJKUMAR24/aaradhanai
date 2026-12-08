@@ -13,26 +13,106 @@ function caUser(PDO $db): ?array
     $s->execute([hash('sha256', $token)]);
     return $s->fetch(PDO::FETCH_ASSOC) ?: null;
 }
-// Mobile profiles are unverified guests, never authenticated private accounts.
-function caLogin(PDO $db, int $id, bool $googleVerified = false): void
-{
-    $check = $db->prepare('SELECT status, google_sub FROM customers WHERE id=?');
+function caLogin(
+    PDO $db,
+    int $id,
+    bool $googleVerified = false
+): void {
+    $check = $db->prepare(
+        'SELECT status, google_sub
+         FROM customers
+         WHERE id = ?'
+    );
+
     $check->execute([$id]);
     $profile = $check->fetch(PDO::FETCH_ASSOC);
-    if (!$profile || (int)$profile['status'] !== 1 || (($profile['google_sub'] !== null) !== $googleVerified)) {
+
+    if (
+        !$profile ||
+        (int)$profile['status'] !== 1 ||
+        (($profile['google_sub'] !== null) !== $googleVerified)
+    ) {
         throw new RuntimeException('Account unavailable');
     }
-    $update = $db->prepare('UPDATE customers SET last_login=CURRENT_TIMESTAMP WHERE id=?');
-    $update->execute([$id]);
-    if (isset($_COOKIE['aa_customer_login']) && is_string($_COOKIE['aa_customer_login'])) {
-        $old = $db->prepare('DELETE FROM customer_login_tokens WHERE token_hash=?');
-        $old->execute([hash('sha256', $_COOKIE['aa_customer_login'])]);
+
+    // Preserve existing authorized report access
+    // before replacing the old login token.
+    $previousCustomer = caUser($db);
+
+    if (
+        $previousCustomer &&
+        $previousCustomer['auth_level'] === 'guest'
+    ) {
+        require_once __DIR__ . '/report-payment.php';
+
+        rpPrepareOwner($db, $previousCustomer);
     }
+
+    $update = $db->prepare(
+        'UPDATE customers
+         SET last_login = CURRENT_TIMESTAMP
+         WHERE id = ?'
+    );
+
+    $update->execute([$id]);
+
+    $oldToken = $_COOKIE['aa_customer_login'] ?? '';
+
+    if (
+        is_string($oldToken) &&
+        preg_match('/^[a-f0-9]{64}$/D', $oldToken)
+    ) {
+        $old = $db->prepare(
+            'DELETE FROM customer_login_tokens
+             WHERE token_hash = ?'
+        );
+
+        $old->execute([
+            hash('sha256', $oldToken)
+        ]);
+    }
+
+    // Create new customer login token.
     $token = bin2hex(random_bytes(32));
-    $s = $db->prepare('INSERT INTO customer_login_tokens(token_hash,customer_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 DAY))');
-    $s->execute([hash('sha256', $token), $id]);
+
+    $s = $db->prepare(
+        'INSERT INTO customer_login_tokens
+         (token_hash, customer_id, expires_at)
+         VALUES (
+             ?,
+             ?,
+             DATE_ADD(
+                 UTC_TIMESTAMP(),
+                 INTERVAL 30 DAY
+             )
+         )'
+    );
+
+    $s->execute([
+        hash('sha256', $token),
+        $id
+    ]);
+
     session_regenerate_id(true);
+
+    // One-shot flag: the next plan page asks for the date of birth
+    // in a popup (the saved DOB, if any, is pre-filled). It is consumed
+    // by plan.php so a page refresh never reopens the popup.
+    $_SESSION['aa_login_dob_prompt'] = 1;
+
     caCookie($token, time() + 2592000);
+
+    $_COOKIE['aa_customer_login'] = $token;
+
+    // Initialize or reuse the trusted report device.
+    if (!$googleVerified) {
+        require_once __DIR__ . '/report-payment.php';
+
+        rpPrepareOwner($db, [
+            'id' => $id,
+            'auth_level' => 'guest'
+        ]);
+    }
 }
 function caGoogle(string $jwt): array
 {

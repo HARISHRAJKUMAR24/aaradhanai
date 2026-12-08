@@ -2,7 +2,15 @@ const boot = JSON.parse(document.getElementById("astroConfig").textContent);
 
 function renderPrediction(root, value) {
     root.replaceChildren();
+    const appendMasked = (parent, text) => {
+        const parts = text.split('⟦LOCKED⟧');
+        parts.forEach((part, i) => {
+            if (i) { const mask = document.createElement('span'); mask.className = 'aa-mask'; mask.setAttribute('aria-label', 'Locked text'); mask.textContent = '••••••••••••'; parent.append(mask); }
+            parent.append(document.createTextNode(part));
+        });
+    };
     const inline = (parent, text) => {
+        if (text.includes('⟦LOCKED⟧')) { appendMasked(parent, text); return; }
         const pattern = /(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|`[^`\n]+`)/g;
         let last = 0;
         for (const match of text.matchAll(pattern)) {
@@ -216,7 +224,7 @@ function getLocationDetails(properties) {
 
 function getPlacePriority(feature) {
     const p = feature.properties || {};
-    const ranks = {city:100,town:95,village:90,municipality:85,hamlet:80,locality:75,suburb:70,district:65,county:60,neighbourhood:55,isolated_dwelling:50};
+    const ranks = { city: 100, town: 95, village: 90, municipality: 85, hamlet: 80, locality: 75, suburb: 70, district: 65, county: 60, neighbourhood: 55, isolated_dwelling: 50 };
     return Math.max(ranks[p.type] || 0, ranks[p.osm_value] || 0, ranks[p.layer] || 0);
 }
 function validCoordinates(feature) {
@@ -230,9 +238,9 @@ function locationLanguage() {
 }
 function locationMessage(key) {
     const messages = {
-        en: {search:'Searching locations…', empty:'No matching location. Try another spelling or add the state.', error:'Location search unavailable. Try again.', select:'Select your birthplace from the suggestions.'},
-        ta: {search:'இடம் தேடப்படுகிறது…', empty:'இடம் கிடைக்கவில்லை. வேறு எழுத்து முறை அல்லது மாநிலத்தின் பெயரை முயற்சிக்கவும்.', error:'இடம் தேடும் சேவை தற்போது கிடைக்கவில்லை.', select:'பட்டியலில் இருந்து பிறந்த இடத்தை தேர்வு செய்யவும்.'},
-        ml: {search:'സ്ഥലം തിരയുന്നു…', empty:'സ്ഥലം കണ്ടെത്തിയില്ല. മറ്റൊരു സ്പെല്ലിംഗ് അല്ലെങ്കിൽ സംസ്ഥാനത്തിന്റെ പേര് ശ്രമിക്കുക.', error:'സ്ഥല തിരയൽ സേവനം ലഭ്യമല്ല.', select:'പട്ടികയിൽ നിന്ന് ജനനസ്ഥലം തിരഞ്ഞെടുക്കുക.'}
+        en: { search: 'Searching locations…', empty: 'No matching location. Try another spelling or add the state.', error: 'Location search unavailable. Try again.', select: 'Select your birthplace from the suggestions.' },
+        ta: { search: 'இடம் தேடப்படுகிறது…', empty: 'இடம் கிடைக்கவில்லை. வேறு எழுத்து முறை அல்லது மாநிலத்தின் பெயரை முயற்சிக்கவும்.', error: 'இடம் தேடும் சேவை தற்போது கிடைக்கவில்லை.', select: 'பட்டியலில் இருந்து பிறந்த இடத்தை தேர்வு செய்யவும்.' },
+        ml: { search: 'സ്ഥലം തിരയുന്നു…', empty: 'സ്ഥലം കണ്ടെത്തിയില്ല. മറ്റൊരു സ്പെല്ലിംഗ് അല്ലെങ്കിൽ സംസ്ഥാനത്തിന്റെ പേര് ശ്രമിക്കുക.', error: 'സ്ഥല തിരയൽ സേവനം ലഭ്യമല്ല.', select: 'പട്ടികയിൽ നിന്ന് ജനനസ്ഥലം തിരഞ്ഞെടുക്കുക.' }
     };
     return (messages[locationLanguage()] || messages.en)[key];
 }
@@ -243,7 +251,7 @@ async function fetchLocations(query, signal) {
     const cached = locationCache.get(key);
     if (cached && Date.now() - cached.time < 600000) return cached.results;
     async function request(base, params) {
-        const r = await fetch(base + '?' + new URLSearchParams(params), {signal, credentials:'omit', referrerPolicy:'no-referrer'});
+        const r = await fetch(base + '?' + new URLSearchParams(params), { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
         if (!r.ok) throw Error('Location service unavailable');
         const data = await r.json();
         if (data.error) throw Error('Location service unavailable');
@@ -251,20 +259,20 @@ async function fetchLocations(query, signal) {
     }
     let results = [], succeeded = false;
     try {
-        const data = await request('https://photon.komoot.io/api/', {q:query,limit:'15'});
+        const data = await request('https://photon.komoot.io/api/', { q: query, limit: '15' });
         succeeded = true;
-        results = (data.features || []).filter(f => validCoordinates(f) && getPlacePriority(f)>0);
-    } catch(e) { if(e.name === 'AbortError') throw e; }
+        results = (data.features || []).filter(f => validCoordinates(f) && getPlacePriority(f) > 0);
+    } catch (e) { if (e.name === 'AbortError') throw e; }
     // Dynamic multilingual fallback using Wikidata labels and coordinates (CC0).
     if (!results.length) {
         try {
             const base = 'https://www.wikidata.org/w/api.php';
-            const common = {format:'json',origin:'*'};
+            const common = { format: 'json', origin: '*' };
             const scriptLang = /[\u0B80-\u0BFF]/u.test(query) ? 'ta' : /[\u0D00-\u0D7F]/u.test(query) ? 'ml' : lang;
-            const data = await request(base, {...common,action:'wbsearchentities',search:query,language:scriptLang,uselang:lang,limit:'10',type:'item'});
+            const data = await request(base, { ...common, action: 'wbsearchentities', search: query, language: scriptLang, uselang: lang, limit: '10', type: 'item' });
             const hits = (data.search || []).filter(x => /^Q[0-9]+$/.test(x.id));
             if (hits.length) {
-                const entities = await request(base, {...common,action:'wbgetentities',ids:hits.map(x=>x.id).join('|'),props:'claims|labels|descriptions',languages:[lang,scriptLang,'en'].filter((x,i,a)=>a.indexOf(x)===i).join('|'),languagefallback:'1'});
+                const entities = await request(base, { ...common, action: 'wbgetentities', ids: hits.map(x => x.id).join('|'), props: 'claims|labels|descriptions', languages: [lang, scriptLang, 'en'].filter((x, i, a) => a.indexOf(x) === i).join('|'), languagefallback: '1' });
                 results = hits.flatMap(hit => {
                     const e = entities.entities?.[hit.id];
                     const claims = e?.claims || {};
@@ -276,16 +284,16 @@ async function fetchLocations(query, signal) {
                     // Conservative settlement filter; do not offer buildings or landmarks.
                     const english = e.descriptions?.en?.value || '';
                     if (!/\b(city|town|village|municipality|hamlet|suburb|settlement|locality|district)\b/i.test(english)) return [];
-                    return [{geometry:{coordinates:[c.longitude,c.latitude]},properties:{name:e.labels?.[lang]?.value || e.labels?.[scriptLang]?.value || hit.label, state:description,type:'locality',source:'wikidata'}}];
+                    return [{ geometry: { coordinates: [c.longitude, c.latitude] }, properties: { name: e.labels?.[lang]?.value || e.labels?.[scriptLang]?.value || hit.label, state: description, type: 'locality', source: 'wikidata' } }];
                 }).filter(validCoordinates);
             }
             succeeded = true;
-        } catch(e) { if(e.name === 'AbortError') throw e; }
+        } catch (e) { if (e.name === 'AbortError') throw e; }
     }
     if (!succeeded) throw Error(locationMessage('error'));
     const seen = new Set();
-    results = results.filter(f => {const k=f.geometry.coordinates.map(n=>n.toFixed(4)).join(','); if(seen.has(k)) return false; seen.add(k); return true;}).slice(0,12);
-    if(results.length) { if(locationCache.size>=200) locationCache.delete(locationCache.keys().next().value); locationCache.set(key,{time:Date.now(),results}); }
+    results = results.filter(f => { const k = f.geometry.coordinates.map(n => n.toFixed(4)).join(','); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 12);
+    if (results.length) { if (locationCache.size >= 200) locationCache.delete(locationCache.keys().next().value); locationCache.set(key, { time: Date.now(), results }); }
     return results;
 }
 
@@ -405,9 +413,9 @@ function attachLocationAutocomplete(inputEl, onSelect) {
                     sub.textContent = details.display;
                     info.append(title, sub);
 
-                    const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
-                    icon.setAttribute('viewBox','0 0 24 24'); icon.setAttribute('class','loc-pin'); icon.setAttribute('aria-hidden','true');
-                    const path = document.createElementNS(icon.namespaceURI,'path'); path.setAttribute('d','M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6'); icon.append(path);
+                    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('class', 'loc-pin'); icon.setAttribute('aria-hidden', 'true');
+                    const path = document.createElementNS(icon.namespaceURI, 'path'); path.setAttribute('d', 'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6'); icon.append(path);
                     row.append(icon, info);
                     row.addEventListener('mousedown', e => {
                         e.preventDefault();
@@ -444,8 +452,8 @@ function attachLocationAutocomplete(inputEl, onSelect) {
             }
         }, 750);
     };
-    inputEl.addEventListener('compositionstart', () => { composing=true; version++; clearTimeout(timer); reqController?.abort(); onSelect(null); closeDropdown(); });
-    inputEl.addEventListener('compositionend', () => { composing=false; handleInput(); });
+    inputEl.addEventListener('compositionstart', () => { composing = true; version++; clearTimeout(timer); reqController?.abort(); onSelect(null); closeDropdown(); });
+    inputEl.addEventListener('compositionend', () => { composing = false; handleInput(); });
     inputEl.addEventListener('input', e => { if (!e.isComposing) handleInput(); });
 
     inputEl.addEventListener('keydown', e => {
@@ -467,7 +475,7 @@ function attachLocationAutocomplete(inputEl, onSelect) {
     });
 
     document.addEventListener('click', e => {
-        if (!wrap.contains(e.target)) { version++; clearTimeout(timer); reqController?.abort(); closeDropdown(); if(statusBadge.classList.contains('searching')) statusBadge.hidden=true; }
+        if (!wrap.contains(e.target)) { version++; clearTimeout(timer); reqController?.abort(); closeDropdown(); if (statusBadge.classList.contains('searching')) statusBadge.hidden = true; }
     });
 }
 
@@ -574,18 +582,18 @@ function updateStep() {
     $('wizardBar').style.width = Math.max(0, Math.min(100, pct)) + '%'; track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', tr()[3]); track.setAttribute('aria-valuenow', String(Math.max(0, Math.min(100, pct))));
     $('wizardBack').hidden = !wizard || step === 0; $('wizardNext').hidden = !wizard || step >= fields.length - 1;
     $('generate').hidden = wizard && step < fields.length - 1;
-    $('wizardBack').textContent = tr()[0]; $('wizardNext').textContent = tr()[1]; $('generate').textContent = !boot.free && !paidReportId ? 'Continue to Payment' : ($('lang').value === 'en' ? (config.design_config?.buttonText || tr()[2]) : tr()[2]);
+    $('wizardBack').textContent = tr()[0]; $('wizardNext').textContent = tr()[1]; $('generate').textContent = !boot.free && !paidReportId ? 'Generate Preview' : ($('lang').value === 'en' ? (config.design_config?.buttonText || tr()[2]) : tr()[2]);
 }
 function validField(item) { const { f, w } = item; if (f.disabled) return true; const v = controls.get(f.key)?.(); if (f.type === 'location' && v && !selectedCoords) return false; if (f.required && (v == null || v === '' || v === false || (Array.isArray(v) && !v.length))) return false; return [...w.querySelectorAll('input,select,textarea')].every(n => n.disabled || n.checkValidity()); }
-$('wizardNext').onclick = () => { if (!validField(fields[step])) { $('err').textContent = tr()[12]; return; } $('err').textContent = ''; step++; updateStep(); };
-$('wizardBack').onclick = () => { step = Math.max(0, step - 1); updateStep(); };
+$('wizardNext').onclick = () => { if (!validField(fields[step])) { aaErrorPopup(tr()[12]); return; } $('err').textContent = ''; step++; updateStep(); aaSaveDraft(); };
+$('wizardBack').onclick = () => { step = Math.max(0, step - 1); updateStep(); aaSaveDraft(); };
 function loadConfig(x) {
     if (!Array.isArray(x.form_config) || !Array.isArray(x.topics_config)) throw Error('Invalid configuration');
     config = x; const d = x.design_config || {}; wizard = !!d.wizard; applySavedDesign(d); step = 0; controls.clear(); fields = []; selectedCoords = null;
     $('domainTitle').textContent = x.general?.name || 'Astro Domain'; $('reportDomain').textContent = $('domainTitle').textContent; $('domainDesc').textContent = x.general?.short_description || ''; $('configStatus').textContent = 'Configuration loaded';
     const root = $('dynamicFields'); root.replaceChildren(); root.classList.toggle('wizard', wizard); root.removeAttribute('style');
-    $('lang').replaceChildren(); for (const code of x.general?.languages || ['en']) $('lang').add(new Option(({ en: 'English', ta: 'தமிழ்', ml: 'മലയാളം' })[code] || code, code));
-    if ([...$('lang').options].some(o => o.value === d.previewLanguage)) $('lang').value = d.previewLanguage;
+    $('lang').replaceChildren(); for (const code of x.general?.languages || ['en']) $('lang').add(new Option(aaLanguageName(code), code));
+    $('lang').selectedIndex = -1; languageLabel.hidden = true; languageLabel.style.display = 'none';
     for (const f of x.form_config) {
         if (['heading', 'description', 'divider', 'button'].includes(f.type)) continue;
         if (f.type === 'password') continue;
@@ -605,11 +613,11 @@ function loadConfig(x) {
             const row = document.createElement('div'); row.className = 'choice-grid'; w.append(row); opts.forEach((o, i) => { const lab = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'); lab.className = 'choice-card'; r.type = 'radio'; r.name = 'choice_' + fields.length; r.value = o; r.required = !!f.required; r.disabled = !!f.disabled; r.checked = o === f.default; lab.append(r); if (f.iconCards) { const icon = document.createElement('span'); icon.className = 'choice-icon'; icon.textContent = ({ male: '♂', female: '♀' })[String(o).toLowerCase()] || '✦'; lab.append(icon); } lab.append(t); row.append(lab); updates.push(() => t.textContent = optionLabel(o, i)); }); controls.set(f.key, () => row.querySelector(':checked')?.value || '');
         } else {
             if (['select', 'radio', 'multiselect'].includes(f.type)) { n = document.createElement('select'); n.multiple = f.type === 'multiselect'; if (!n.multiple) n.add(new Option('—', '')); opts.forEach((o, i) => { const op = new Option(o, o); n.add(op); updates.push(() => op.textContent = optionLabel(o, i)); }); } else if (f.type === 'textarea') n = document.createElement('textarea'); else { n = document.createElement('input'); n.type = ['date', 'time', 'number', 'email', 'tel', 'password', 'range', 'checkbox'].includes(f.type) ? f.type : 'text'; }
-            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); if (f.type === 'location') attachLocationAutocomplete(n, c => selectedCoords = c); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
+            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); if (f.type === 'location') attachLocationAutocomplete(n, c => { selectedCoords = c; aaSaveDraft(); }); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
         }
         const help = document.createElement('p'); help.className = 'note'; w.append(help); updates.push(() => { l.textContent = translations().label || f.label || f.key; help.textContent = translations().help || f.help || ''; }); fields.push({ f, w, updates });
     }
-    $('lang').onchange = () => { document.documentElement.lang = $('lang').value; languageLabel.firstChild.textContent = ({ en: 'Report language', ta: 'அறிக்கை மொழி', ml: 'റിപ്പോർട്ട് ഭാഷ' })[$('lang').value] || 'Report language'; fields.forEach(i => i.updates.forEach(fn => fn())); updateStep(); }; $('lang').onchange();
+    $('lang').onchange = () => { document.documentElement.lang = $('lang').value; languageLabel.firstChild.textContent = ({ en: 'Report language', ta: 'அறிக்கை மொழி', ml: 'റിപ്പോർട്ട് ഭാഷ' })[$('lang').value] || 'Report language'; fields.forEach(i => i.updates.forEach(fn => fn())); updateStep(); aaSyncLanguageToolbar(); }; $('lang').onchange();
 }
 function sections() {
     return config.topics_config.filter(t => t.enabled !== false).map(t => {
@@ -627,11 +635,17 @@ async function llmOnce(user, signal, languageCode = $('lang').value) {
         cache: 'no-store',
         signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csrf: boot.csrf, report_id: paidReportId, context })
+        body: JSON.stringify({ csrf: boot.csrf, report_id: paidReportId || pendingOrder?.id, restore_only: restoringReport, context })
     });
     const raw = await r.text();
     let j;
     try { j = JSON.parse(raw); } catch { j = null; }
+    if (r.ok && j?.success && j.pending === true) {
+        const error = new Error('Prediction pending');
+        error.pending = true;
+        error.retryAfter = j.retry_after;
+        throw error;
+    }
     if (!r.ok || !j?.success) {
         const error = new Error('Service temporarily unavailable.');
         error.status = r.status;
@@ -639,24 +653,84 @@ async function llmOnce(user, signal, languageCode = $('lang').value) {
         error.retryAfter = j?.retry_after;
         throw error;
     }
+    if (typeof j.text !== 'string' || !j.text.trim()) throw new Error('Empty prediction response.');
     return j.text;
 }
 
 async function llm(user, signal, languageCode) {
-    for (let attempt = 0; ; attempt++) {
+    const deadline = Date.now() + 180000;
+    let failures = 0;
+    for (; ;) {
         try { return await llmOnce(user, signal, languageCode); }
         catch (e) {
-            if (signal.aborted || attempt >= 2 || ['PROVIDER_QUOTA','SESSION_RATE_LIMIT','PREDICTION_FAILED'].includes(e.code) || ![429,502,503,504].includes(e.status)) throw e;
-            const delay = Math.max(2 ** (attempt + 1), Number(e.retryAfter) || 0);
-            if (delay > 30) throw e;
+            if (signal.aborted) throw e;
+            if (!e.pending && (failures++ >= 2 || ['PROVIDER_QUOTA', 'SESSION_RATE_LIMIT', 'PREDICTION_FAILED'].includes(e.code) || ![429, 502, 503, 504].includes(e.status))) throw e;
+            const delay = Math.max(e.pending ? 5 : 2 ** failures, Number(e.retryAfter) || 0);
+            if (Date.now() + delay * 1000 > deadline || delay > 30) throw e;
             $('lc').textContent = languageCode === 'ta' ? 'உங்கள் அறிக்கை தயாராகிறது… மீண்டும் இணைக்கிறோம்.' : 'Preparing your report… reconnecting automatically.';
-            await new Promise((resolve,reject) => {
-                const cancel = () => { clearTimeout(timer); reject(new DOMException('Aborted','AbortError')); };
-                const timer = setTimeout(() => { signal.removeEventListener('abort',cancel); resolve(); }, delay*1000 + Math.random()*500);
-                signal.addEventListener('abort',cancel,{once:true}); if(signal.aborted) cancel();
+            await new Promise((resolve, reject) => {
+                const cancel = () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); };
+                const timer = setTimeout(() => { signal.removeEventListener('abort', cancel); resolve(); }, delay * 1000 + Math.random() * 500);
+                signal.addEventListener('abort', cancel, { once: true }); if (signal.aborted) cancel();
             });
         }
     }
+}
+
+let pendingTimer;
+function showReportPending(code, seconds = 1800) {
+    const messages = {
+        en: ['Your report is being prepared', 'Please check again in 30 minutes.'],
+        ta: ['உங்கள் அறிக்கை தயாராகிறது', '30 நிமிடங்களுக்குப் பிறகு மீண்டும் பார்க்கவும்.'],
+        ml: ['നിങ്ങളുടെ റിപ്പോർട്ട് തയ്യാറാക്കുന്നു', 'ദയവായി 30 മിനിറ്റിന് ശേഷം വീണ്ടും പരിശോധിക്കുക.'],
+        hi: ['आपकी रिपोर्ट तैयार हो रही है', 'कृपया 30 मिनट बाद फिर देखें।'],
+        te: ['మీ నివేదిక సిద్ధమవుతోంది', 'దయచేసి 30 నిమిషాల తర్వాత మళ్లీ చూడండి.'],
+        kn: ['ನಿಮ್ಮ ವರದಿ ಸಿದ್ಧವಾಗುತ್ತಿದೆ', 'ದಯವಿಟ್ಟು 30 ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ನೋಡಿ.'],
+        bn: ['আপনার প্রতিবেদন প্রস্তুত হচ্ছে', 'অনুগ্রহ করে ৩০ মিনিট পরে আবার দেখুন।'],
+        mr: ['आपला अहवाल तयार होत आहे', 'कृपया ३० मिनिटांनंतर पुन्हा पहा.'],
+        gu: ['તમારો અહેવાલ તૈયાર થઈ રહ્યો છે', 'કૃપા કરીને 30 મિનિટ પછી ફરી જુઓ.'],
+        pa: ['ਤੁਹਾਡੀ ਰਿਪੋਰਟ ਤਿਆਰ ਹੋ ਰਹੀ ਹੈ', 'ਕਿਰਪਾ ਕਰਕੇ 30 ਮਿੰਟ ਬਾਅਦ ਮੁੜ ਵੇਖੋ।'],
+        ur: ['آپ کی رپورٹ تیار ہو رہی ہے', 'براہ کرم 30 منٹ بعد دوبارہ دیکھیں۔']
+    };
+    const msg = messages[String(code).toLowerCase().split('-')[0]] || messages.en;
+    const panel = document.createElement('section'); panel.className = 'aa-report-pending'; panel.setAttribute('role', 'status');
+    const icon = document.createElement('div'); icon.className = 'aa-pending-icon'; icon.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('h2'); title.textContent = msg[0];
+    const note = document.createElement('p'); note.textContent = msg[1];
+    clearTimeout(pendingTimer); pendingTimer = setTimeout(() => location.reload(), Math.max(5, seconds) * 1000);
+    panel.append(icon, title, note); $('preds').replaceChildren(panel); $('preds').style.display = 'block';
+    $('report').style.display = 'block'; $('ld').style.display = 'none'; $('printReport').hidden = true; $('resumeReport').hidden = true; $('payPreview').hidden = true;
+}
+let aaVisualTimer;
+function aaVisualProgress(base, ceiling) {
+    clearInterval(aaVisualTimer); let visual = base;
+    const paint = () => { $('lp').textContent = Math.floor(visual) + '%'; $('lb').style.width = visual + '%'; $('aaProgressRing').style.strokeDashoffset = String(100 - visual); };
+    paint(); if (base >= 100) return;
+    aaVisualTimer = setInterval(() => { if ($('ld').style.display === 'none') { clearInterval(aaVisualTimer); return; } visual = Math.min(ceiling, visual + Math.max(.12, (ceiling - visual) * .10)); paint(); }, 180);
+}
+function aaLoaderUpdate(topics, completed, active, language, saved = null) {
+    const labels = ({ ta: ['உங்கள் அறிக்கை தயாராகிறது', 'காத்திருக்கிறது', 'தயாராகிறது', 'முடிந்தது', 'பகுதிகள் முடிந்தன'], ml: ['നിങ്ങളുടെ റിപ്പോർട്ട് തയ്യാറാക്കുന്നു', 'കാത്തിരിക്കുന്നു', 'തയ്യാറാക്കുന്നു', 'പൂർത്തിയായി', 'ഭാഗങ്ങൾ പൂർത്തിയായി'] })[String(language).toLowerCase().split('-')[0]] || ['Preparing your report', 'Waiting', 'Processing', 'Completed', 'Topics completed'];
+    const percent = topics.length ? Math.round(completed / topics.length * 100) : 0;
+    $('lt').textContent = labels[0];
+    $('aaWaitNote').textContent = ({ ta: 'சில நிமிடங்கள் ஆகலாம். பின்னர் மீண்டும் பார்க்கலாம். சதவீதம் தோராயமானது.', ml: 'കുറച്ച് മിനിറ്റ് എടുത്തേക്കാം. പിന്നീട് മടങ്ങിവരാം. ശതമാനം ഏകദേശമാണ്.' })[language] || 'This may take a few minutes. You may return later. Progress is estimated.';
+    $('aaLeaveReport').textContent = ({ ta: 'பின்னர் பார்க்கவும்', ml: 'പിന്നീട് കാണുക' })[language] || 'Leave and return later';
+    $('lc').textContent = topics[active]?.[0] || (completed === topics.length ? labels[3] : labels[2]);
+    $('lp').textContent = percent + '%';
+    $('lb').style.width = percent + '%';
+    $('lb').parentElement.setAttribute('aria-valuenow', String(percent));
+    $('ln').textContent = completed + ' / ' + topics.length;
+    $('le').textContent = labels[4];
+    $('aaProgressRing').style.strokeDashoffset = String(100 - percent);
+    aaVisualProgress(percent, Math.min(99, percent + Math.max(0, 100 / Math.max(1, topics.length) - 2)));
+    const list = $('aaLoadingTopics');
+    list.replaceChildren();
+    topics.forEach((topic, i) => {
+        const row = document.createElement('div');
+        const done = saved ? saved.includes(topic[0]) : i < completed; row.className = 'aa-topic-row ' + (done ? 'is-done' : i === active ? 'is-active' : '');
+        const title = document.createElement('span'); title.textContent = String(i + 1).padStart(2, '0') + ' · ' + topic[0];
+        const state = document.createElement('small'); state.textContent = labels[done ? 3 : i === active ? 2 : 1];
+        row.append(title, state); list.append(row);
+    });
 }
 
 async function runAll() {
@@ -672,15 +746,28 @@ async function runAll() {
     let complete = false;
     $('preds').style.display = 'block';
     $('ld').style.display = 'block';
-    $('lb').style.width = '0%';
+    $('aaLeaveReport').hidden = true;
+    aaLoaderUpdate(S, 0, 0, languageCodeSnapshot);
     const active = ds.find(d => A.now >= d.st && A.now < d.en);
     const bh = active && bhuktis(active).find(b => A.now >= b.st && A.now < b.en);
     const saturnHouse = approximateRun ? null : (Math.floor(sidLon('Saturn', A.now) / 30) - Math.floor(R.P.Moon.l / 30) + 12) % 12 + 1;
     const facts = approximateRun ? 'Exact birth chart unavailable. Do not infer chart positions.' : 'Saturn house from natal Moon: ' + saturnHouse + '; Sade Sati active: ' + [12, 1, 2].includes(saturnHouse) + '\n' + A.ctx + '\nDetected rules: ' + JSON.stringify(A.y) + '\nCurrent date (IST): ' + fd(A.now) + '\nCurrent Saturn sign: ' + RAE[Math.floor(sidLon('Saturn', A.now) / 30)] + '\nCurrent dasha: ' + (active ? PT[active.L] + ' ' + fd(active.st) + ' to ' + fd(active.en) : 'Unavailable') + '\nCurrent bhukti: ' + (bh ? PT[bh.L] + ' ' + fd(bh.st) + ' to ' + fd(bh.en) : 'Unavailable') + '\nOnly Saturn transit is calculated; other transit dates are unavailable.';
     try {
+        const job = async action => {
+            const r = await fetch(boot.endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: sig, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, csrf: boot.csrf, report_id: paidReportId || pendingOrder?.id, context: { calculated_data: facts } }) });
+            const j = await r.json(); if (!r.ok || !j.success) throw Error(j.code === 'REPORT_SCHEMA' ? 'Report setup incomplete. Contact support.' : 'Report service unavailable. Please try again.' + (j.error_id ? ' Reference: ' + j.error_id : '')); return j;
+        };
+        let status = await job('queue');
+        if (!boot.reportMode) { aaClearDraft(); location.replace(aaReportUrl(paidReportId || pendingOrder?.id)); return; }
+        $('payPreview').hidden = true;
+        if (status.retry_after > 0) { showReportPending(languageCodeSnapshot, status.retry_after); return; }
+        restoringReport = false;
+        aaLoaderUpdate(S, status.done.length, S.findIndex(t => !status.done.includes(t[0])), languageCodeSnapshot, status.done);
+        $('aaLeaveReport').hidden = false;
         for (let i = 0; i < S.length; i++) {
             if (sig.aborted) break;
-            $('lc').textContent = S[i][0];
+
+            aaLoaderUpdate(S, status.done.length, i, languageCodeSnapshot, status.done);
             const panel = document.createElement('section');
             panel.className = 'panel pred';
             const h = document.createElement('h2');
@@ -697,32 +784,38 @@ async function runAll() {
                     current_date: fd(A.now),
                     language: $('lang').selectedOptions[0]?.textContent || 'Tamil'
                 };
-                const t = await llm(JSON.stringify(vars), sig, languageCodeSnapshot);
-                renderPrediction(body, t.trim() || 'No AI response received.');
+                let t;
+                try { t = await llm(JSON.stringify(vars), sig, languageCodeSnapshot); }
+                catch (e) {
+                    throw e;
+                }
+                if (!status.done.includes(S[i][0])) status.done.push(S[i][0]);
+                aaLoaderUpdate(S, status.done.length, i + 1, languageCodeSnapshot, status.done);
+                renderPrediction(body, t.trim() || 'No response received.');
+                if (!paidReportId) { const lock = document.createElement('div'); lock.className = 'aa-locked-lines'; lock.textContent = 'Full interpretation locked'; body.append(lock); }
             } catch (e) {
                 if (sig.aborted) break;
-                body.textContent = languageCodeSnapshot === 'ta' ? 'இந்தப் பகுதி இன்னும் தயாராகவில்லை. உங்கள் அறிக்கையைத் தொடரலாம்.' : 'This section is not ready yet. Resume your report when ready.';
-                $('resumeReport').hidden = false;
+                showReportPending(languageCodeSnapshot, Number(e.retryAfter) || 1800);
                 return;
             }
             if (sig.aborted) break;
-            const percent = Math.round((i + 1) / S.length * 100);
-            $('lb').style.width = percent + '%';
-            $('lp').textContent = percent + '%';
-            $('ln').textContent = (i + 1) + ' / ' + S.length;
+
         }
         complete = !sig.aborted;
-    } finally {
+        if (complete && !paidReportId) await unlockReport();
+    } catch (e) { if (!sig.aborted) { $('payPreview').hidden = true; aaErrorPopup(e.message); } } finally {
         if (ab === controller) {
+            clearInterval(aaVisualTimer);
+            restoringReport = false;
             $('ld').style.display = 'none';
-            $('printReport').hidden = !complete;
-            $('resumeReport').hidden = complete;
+            $('printReport').hidden = !complete || !paidReportId;
+            $('resumeReport').hidden = true;
             $('generate').disabled = false;
         }
     }
 }
-$('resumeReport').onclick = () => $('f').requestSubmit();
-$('stop').onclick = () => ab && ab.abort();
+$('resumeReport').onclick = () => { restoringReport = false; $('f').requestSubmit(); };
+
 
 function render(R, name, place, date, time, gender) {
     const mo = R.P.Moon.l,
@@ -780,38 +873,53 @@ function render(R, name, place, date, time, gender) {
     runAll();
 }
 
+let restoringReport = false;
 let paidReportId = null, paidSnapshot = null, pendingOrder = null, paymentBusy = false;
+// Declared before the startup code below runs (avoids a temporal-dead-zone error).
+let aaDraftCleared = false;
+let aaDobSeq = 0;
 async function paymentRequest(data) {
-    const r = await fetch(boot.paymentEndpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:boot.csrf,slug:boot.slug,...data})});
-    const j=await r.json(); if(!r.ok||!j.success)throw Error(j.message||'Payment unavailable');return j;
+    const r = await fetch(boot.paymentEndpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf: boot.csrf, slug: boot.slug, ...data }) });
+    const raw = await r.text(); let j; try { j = JSON.parse(raw); } catch (e) { throw Error('Report endpoint returned HTTP ' + r.status + ' without valid JSON. Check Apache PHP error log.'); } if (!r.ok || !j.success) throw Error(j.message || 'Payment unavailable'); return j;
 }
 async function unlockReport() {
-    if(paymentBusy)return;paymentBusy=true;const btn=$('payUnlock');btn.disabled=true;
+    if (paymentBusy) return; paymentBusy = true; const btn = $('payUnlock'); btn.disabled = true;
     try {
-        if(!pendingOrder)pendingOrder=await paymentRequest({action:'create',input:submitted,language:$('lang').value});
-        if(pendingOrder.unlocked){paidReportId=pendingOrder.id;paidSnapshot=JSON.stringify([submitted,$('lang').value]);$('payPreview').hidden=true;return true;}
-        $('payPreview').hidden=false;
-        $('payStatus').textContent='₹'+(pendingOrder.amount/100).toFixed(2)+' · Secure checkout';
-        $('payPreview').scrollIntoView({behavior:'smooth'});
+        if (!pendingOrder) { pendingOrder = await paymentRequest({ action: 'create', input: submitted, language: $('lang').value }); }
+        if (!boot.reportMode && pendingOrder.id && pendingOrder.existing) { location.replace(aaReportUrl(pendingOrder.id)); const redirect = Error('Opening saved report'); redirect.redirecting = true; throw redirect; }
+        if (pendingOrder.unlocked) { paidReportId = pendingOrder.id; paidSnapshot = JSON.stringify([submitted, $('lang').value]); $('payPreview').hidden = true; return true; }
+        $('payPreview').hidden = false;
+        $('payUnlock').textContent = 'Pay ₹' + (pendingOrder.amount / 100).toFixed(2) + ' & Unlock';
+        $('payStatus').textContent = 'Secure checkout';
+
         return false;
-    } finally {paymentBusy=false;btn.disabled=false;}
+    } finally { paymentBusy = false; btn.disabled = false; }
 }
-$('payUnlock').onclick=()=>{
-    if(!pendingOrder||paymentBusy)return;
-    if(typeof Razorpay!=='function'){$('payStatus').textContent='Checkout unavailable. Reload and try again.';return;}
-    paymentBusy=true;$('payUnlock').disabled=true;
-    const order=pendingOrder;
-    const done=()=>{paymentBusy=false;$('payUnlock').disabled=false;};
-    try {new Razorpay({key:order.key,amount:order.amount,currency:'INR',order_id:order.order,name:'AARADHANAI',handler:async response=>{
-        try {const j=await paymentRequest({action:'verify',id:order.id,...response});paidReportId=j.id;paidSnapshot=order.snapshot;$('payPreview').hidden=true;$('generate').textContent='Generate Prediction';done();$('f').requestSubmit();}catch(e){$('payStatus').textContent=e.message;done();}
-    },modal:{ondismiss:done}}).open();}catch(e){done();$('payStatus').textContent='Checkout unavailable';}
+$('payUnlock').onclick = async () => {
+    if (!pendingOrder || paymentBusy) return;
+    if (typeof Razorpay !== 'function') { $('payStatus').textContent = 'Checkout unavailable. Reload and try again.'; return; }
+    paymentBusy = true; $('payUnlock').disabled = true;
+    let order = pendingOrder; if (ab) ab.abort();
+    try { if (!order.order) { Object.assign(order, await paymentRequest({ action: 'order', id: order.id })); } } catch (e) { paymentBusy = false; $('payUnlock').disabled = false; $('payStatus').textContent = e.message; return; }
+    const done = () => { paymentBusy = false; $('payUnlock').disabled = false; };
+    try {
+        new Razorpay({
+            key: order.key, amount: order.amount, currency: 'INR', order_id: order.order, name: 'AARADHANAI', handler: async response => {
+                try { const j = await paymentRequest({ action: 'verify', id: order.id, ...response }); paidReportId = j.id; paidSnapshot = order.snapshot; $('payPreview').hidden = true; $('generate').textContent = 'Generate Prediction'; done(); location.replace(aaReportUrl(paidReportId || pendingOrder?.id)); } catch (e) { $('payStatus').textContent = e.message; done(); }
+            }, modal: { ondismiss: done }
+        }).open();
+    } catch (e) { done(); $('payStatus').textContent = 'Checkout unavailable'; }
 };
+$('f').noValidate = true;
 $('f').onsubmit = async e => {
     e.preventDefault();
+    if (!e.restore) restoringReport = false;
     try {
         if (!config) throw Error('Select a saved domain first');
+        if (!e.restore && aaDobInput()) { if (!aaDobInput().value || !aaDobInput().validity.valid) { aaDobPopup(); return; } if (await aaLookupDob(aaDobInput().value)) return; }
+        if (!$('lang').value) { aaLanguagePopup(); return; }
         if (wizard && step < fields.length - 1) { $('wizardNext').click(); return; }
-        const invalid = fields.findIndex(i => !validField(i)); if (invalid >= 0) { step = invalid; updateStep(); throw Error(tr()[12]); }
+        const invalid = fields.findIndex(i => !validField(i)); if (invalid >= 0) { step = invalid; updateStep(); throw Error((fields[invalid].f.label || fields[invalid].f.key) + ': ' + tr()[12]); }
         if (paymentBusy) return;
         if (ab) ab.abort();
         submitted = Object.fromEntries([...controls].map(([k, get]) => [k, get()]));
@@ -823,6 +931,7 @@ $('f').onsubmit = async e => {
             date = get('birth.date', ['dob', 'birth_date'], 'date'),
             time = get('birth.time', ['birth_time', 'time'], 'time'),
             place = get('birth.place', ['birth_place', 'place'], 'location');
+        if (date && new Date(date + 'T00:00:00') > new Date()) throw Error('Birth date cannot be in the future.');
         if (!date || !time || !place) throw Error('Birth date, time and place are required.');
 
         if (!selectedCoords) throw Error(locationMessage('select'));
@@ -832,11 +941,12 @@ $('f').onsubmit = async e => {
         };
         approximateRun = String(time).startsWith('approximate:');
         submitted.birth_time_mode = approximateRun ? 'approximate' : 'exact';
-        const snapshot=JSON.stringify([submitted,$('lang').value]);
-        if(paidSnapshot!==snapshot){
-            if(paymentBusy)return;
-            if(pendingOrder && pendingOrder.snapshot!==snapshot)pendingOrder=null;
-            if(!await unlockReport()){pendingOrder.snapshot=snapshot;return;}
+        const snapshot = JSON.stringify([submitted, $('lang').value]);
+        if (paidSnapshot !== snapshot) {
+            if (paymentBusy) return;
+            if (pendingOrder && pendingOrder.snapshot !== snapshot) pendingOrder = null;
+            paidReportId = null;
+            if (!await unlockReport()) { pendingOrder.snapshot = snapshot; }
         }
         document.querySelector('.technical').hidden = approximateRun;
         if (approximateRun) { $('cvn').textContent = name; $('report').style.display = 'block'; $('printReport').hidden = true; LAST = { R: null, A: { now: Date.now() / 864e5 + 2440587.5 }, name, gender: submitted.gender || '', ds: [] }; $('err').textContent = ''; $('generate').disabled = true; $('report').scrollIntoView({ behavior: 'smooth' }); runAll(); return; }
@@ -847,7 +957,10 @@ $('f').onsubmit = async e => {
         $('err').textContent = '';
         render(compute(y, m, d, hh, mm, ss, 5.5, selectedCoords.lat, selectedCoords.lon), name, selectedCoords.name, date, time, submitted.gender || '');
     } catch (e) {
-        $('err').textContent = e.message;
+        if (e.redirecting) return; // navigating to the existing saved report; no error popup
+        restoringReport = false;
+        $('ld').style.display = 'none';
+        aaErrorPopup(e.message);
     }
 };
 
@@ -856,5 +969,179 @@ try {
     if (saved) loadConfig(saved);
     else $('configStatus').textContent = 'No saved domain found.';
 } catch (e) {
-    $('err').textContent = e.message;
+    aaErrorPopup(e.message);
+}
+
+async function restoreSavedReport() {
+    if (!config) return;
+    const button = $('generate');
+    button.disabled = true;
+    try {
+        const response = await paymentRequest({ action: 'restore', id: boot.reportId });
+        const r = response.report;
+        if (!r || !r.input || ![...$('lang').options].some(o => o.value === r.language)) throw Error('Saved report configuration unavailable.');
+        $('lang').value = r.language;
+        $('lang').onchange();
+        for (const { f, w } of fields) {
+            const v = r.input[f.key];
+            if (v == null || f.disabled) continue;
+            if (f.type === 'time' && f.approximate) {
+                const check = w.querySelector('input[type=checkbox]');
+                check.checked = String(v).startsWith('approximate:'); check.onchange();
+                if (check.checked) w.querySelectorAll('input[type=radio]').forEach(n => n.checked = ('approximate: ' + n.value) === v);
+                else w.querySelector('input[type=time]').value = v;
+            } else for (const n of w.querySelectorAll('input,select,textarea')) {
+                if (n.type === 'radio') n.checked = n.value === v;
+                else if (n.type === 'checkbox') n.checked = !!v;
+                else if (n.multiple) [...n.options].forEach(o => o.selected = Array.isArray(v) && v.includes(o.value));
+                else n.value = v;
+            }
+            if (f.type === 'location') {
+                const c = r.input.birth_coordinates;
+                if (!c || !Number.isFinite(Number(c.latitude)) || !Number.isFinite(Number(c.longitude))) return;
+                selectedCoords = { lat: Number(c.latitude), lon: Number(c.longitude), name: String(v) };
+                const badge = w.querySelector('.loc-meta'); if (badge) { badge.hidden = false; badge.className = 'loc-meta confirmed'; badge.textContent = '✓ ' + v; }
+            }
+        }
+        if (!selectedCoords || fields.some(f => !validField(f))) throw Error('Saved birth details are incomplete.');
+        step = Math.max(0, fields.length - 1); updateStep();
+        const input = Object.fromEntries([...controls].map(([k, get]) => [k, get()]));
+        input.birth_coordinates = { latitude: selectedCoords.lat, longitude: selectedCoords.lon };
+        input.birth_time_mode = r.input.birth_time_mode || 'exact';
+        const snapshot = JSON.stringify([input, r.language]);
+        pendingOrder = { id: r.id, amount: r.amount, unlocked: r.unlocked, snapshot };
+        paidReportId = r.unlocked ? r.id : null; paidSnapshot = r.unlocked ? snapshot : null;
+        restoringReport = true;
+        // Queue/status handles cooldown and missing topics after restore.
+        await $('f').onsubmit({ preventDefault() { }, restore: true });
+    } catch (e) { restoringReport = false; $('ld').style.display = 'none'; aaErrorPopup(e.message || 'Saved report could not be restored. Please try again.'); }
+    finally { if (!restoringReport) button.disabled = false; }
+}
+$('aaLeaveReport').onclick = () => { location.href = boot.homeUrl; };
+if (boot.reportMode) { $('report').style.display = 'block'; $('ld').style.display = 'block'; restoreSavedReport(); } else if (config) { aaInitPreferences(); }
+
+/* ===== Remembered DOB + language (stored server-side per customer, domain and trusted browser) ===== */
+async function aaPreference(data) {
+    const r = await fetch(boot.preferenceEndpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf: boot.csrf, slug: boot.slug, ...data }) });
+    const raw = await r.text(); let j = null; try { j = JSON.parse(raw); } catch (e) { }
+    if (!j) throw Error('Preferences endpoint returned HTTP ' + r.status + ' without valid JSON. Check the Apache PHP error log.');
+    if (!r.ok || !j.success) throw Error(j.message || 'Could not save preferences.');
+    return j;
+}
+function aaGoToReport(id) { aaClearDraft(); location.replace(aaReportUrl(id)); }
+async function aaInitPreferences() {
+    $('generate').disabled = true;
+    try {
+        aaBindDob();
+        const p = await aaPreference({ action: 'load' });
+        // Saved DOB already has an authorized report (normally redirected by plan.php already).
+        if (p.report_id && !boot.freshLogin && !boot.editMode) { aaGoToReport(p.report_id); return; }
+        aaRestoreDraft();
+        const input = aaDobInput();
+        if (input && p.dob) input.value = p.dob;
+        $('lang').selectedIndex = -1;
+        if (p.language && [...$('lang').options].some(o => o.value === p.language)) $('lang').value = p.language;
+        $('lang').onchange();
+        $('f').addEventListener('input', aaSaveDraft); $('f').addEventListener('change', aaSaveDraft); window.addEventListener('pagehide', aaSaveDraft);
+        $('generate').disabled = false;
+        // One DOB popup after each login; otherwise only when something is still missing.
+        if (boot.freshLogin) aaDobPopup();
+        else if (input && !input.value) aaDobPopup();
+        else if (!$('lang').value) aaLanguagePopup();
+    } catch (e) { aaErrorPopup(e.message); }
+}
+
+
+function aaDraftKey() { return 'aa-draft-v1:' + boot.draftScope; }
+function aaSaveDraft() {
+    if (boot.reportMode || !config || !$('lang').value || aaDraftCleared) return;
+    try { const values = {}; for (const { f, w } of fields) { if (f.disabled) continue; values[f.key] = [...w.querySelectorAll('input,select,textarea')].map(n => ({ value: n.value, checked: n.checked, selected: n.multiple ? [...n.selectedOptions].map(o => o.value) : null })); } sessionStorage.setItem(aaDraftKey(), JSON.stringify({ values, language: $('lang').value, coords: selectedCoords, step, expires: Date.now() + 86400000 })); } catch (e) { }
+}
+function aaClearDraft() { aaDraftCleared = true; try { sessionStorage.removeItem(aaDraftKey()); } catch (e) { } }
+function aaRestoreDraft() { try { const d = JSON.parse(sessionStorage.getItem(aaDraftKey()) || 'null'); if (!d) return; if (d.expires < Date.now()) { sessionStorage.removeItem(aaDraftKey()); return; } if ([...$('lang').options].some(o => o.value === d.language)) { $('lang').value = d.language; $('lang').onchange(); } for (const { f, w } of fields) { const saved = d.values?.[f.key]; if (!Array.isArray(saved) || f.disabled) continue;[...w.querySelectorAll('input,select,textarea')].forEach((n, i) => { const v = saved[i]; if (!v) return; if (n.type === 'radio' || n.type === 'checkbox') { n.checked = !!v.checked; if (n.type === 'checkbox' && f.type === 'time') n.onchange?.(); } else if (n.multiple) { [...n.options].forEach(o => o.selected = v.selected?.includes(o.value)); } else n.value = v.value; }); } if (d.coords && Number.isFinite(d.coords.lat) && Number.isFinite(d.coords.lon)) { selectedCoords = d.coords; const field = fields.find(i => i.f.type === 'location'); const badge = field?.w.querySelector('.loc-meta'); if (badge) { badge.hidden = false; badge.className = 'loc-meta confirmed'; badge.textContent = '✓ ' + d.coords.name; } } step = Math.max(0, Math.min(Number(d.step) || 0, fields.length - 1)); updateStep(); } catch (e) { } }
+function aaLanguageName(code) { try { return new Intl.DisplayNames([code], { type: 'language' }).of(code) || code; } catch (e) { return code; } }
+function aaSyncLanguageToolbar() {
+    const toolbar = $('aaLanguageToolbar'); if (!toolbar) return;
+    const select = $('lang'), option = select.selectedOptions[0];
+    toolbar.hidden = false;
+    $('aaChangeLanguage').onclick = aaLanguagePopup; const dobButton = $('aaChangeDob'); if (dobButton) { dobButton.onclick = aaDobPopup; $('aaChosenDob').textContent = aaDobInput()?.value || 'Choose DOB'; }
+    const labels = ({ ta: ['அறிக்கை மொழி', 'மாற்று'], ml: ['റിപ്പോർട്ട് ഭാഷ', 'മാറ്റുക'], hi: ['रिपोर्ट की भाषा', 'बदलें'], te: ['నివేదిక భాష', 'మార్చండి'] })[select.value] || ['Report language', 'Change'];
+    $('aaChosenLanguageLabel').textContent = labels[0];
+    $('aaChosenLanguage').textContent = option?.textContent || 'Choose language';
+    $('aaChangeLanguageLabel').textContent = labels[1];
+    $('aaChangeLanguage').onclick = aaLanguagePopup;
+}
+function aaDobInput() {
+    const item = fields.find(i => !i.f.disabled && i.f.mapping === 'birth.date') || fields.find(i => !i.f.disabled && ['dob', 'birth_date'].includes(i.f.key)) || fields.find(i => !i.f.disabled && i.f.type === 'date');
+    return item?.w.querySelector('input[type=date]');
+}
+// DOB popup. Separate from the language popup. An existing authorized report for the DOB opens directly.
+function aaDobPopup() {
+    const input = aaDobInput(); if (!input) { aaLanguagePopup(); return; }
+    let dialog = $('aaDobDialog');
+    if (!dialog) { dialog = document.createElement('dialog'); dialog.id = 'aaDobDialog'; dialog.className = 'aa-pref-dialog'; dialog.setAttribute('aria-label', 'Date of birth'); dialog.innerHTML = '<form><h2>Date of birth</h2><p>Enter your birth date to find your existing report.</p><label for="aaPopupDob">Date of birth</label><input id="aaPopupDob" type="date" required><p role="alert" class="aa-pref-error"></p><button class="aa-pref-submit" type="submit">Continue</button></form>'; document.body.append(dialog); dialog.addEventListener('cancel', e => e.preventDefault()); }
+    const date = $('aaPopupDob'), f = dialog.querySelector('form'), error = dialog.querySelector('[role=alert]');
+    date.value = input.value; date.max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); error.textContent = '';
+    f.onsubmit = async e => {
+        e.preventDefault();
+        const button = f.querySelector('button'), dob = date.value;
+        if (!dob || !date.validity.valid) { error.textContent = 'Enter a valid date of birth.'; return; }
+        button.disabled = true; date.disabled = true; error.textContent = '';
+        const seq = ++aaDobSeq;
+        try {
+            const r = await aaPreference({ action: 'dob', dob });
+            if (seq !== aaDobSeq) return;
+            if (r.report_id) { aaGoToReport(r.report_id); return; }
+            input.value = dob; aaSyncLanguageToolbar(); aaSaveDraft();
+            dialog.close();
+            aaLanguagePopup(); // no report for this DOB: ask for the language in its own popup
+        } catch (err) { error.textContent = err.message; } finally { button.disabled = false; date.disabled = false; }
+    };
+    if (!dialog.open) dialog.showModal();
+}
+function aaLanguagePopup() {
+    if (!aaDobInput()?.value && aaDobInput()) { aaDobPopup(); return; }
+    let dialog = $('aaLanguageDialog'); if (!dialog) { dialog = document.createElement('dialog'); dialog.id = 'aaLanguageDialog'; dialog.className = 'aa-pref-dialog'; dialog.setAttribute('aria-label', 'Report language'); dialog.innerHTML = '<form><h2>Report language</h2><p>Choose your preferred language.</p><div class="aa-language-options"></div><p role="alert" class="aa-pref-error"></p><button class="aa-pref-submit" type="submit">Continue</button></form>'; document.body.append(dialog); dialog.addEventListener('cancel', e => { if (!$('lang').value) e.preventDefault(); }); }
+    let chosen = $('lang').value; const list = dialog.querySelector('.aa-language-options'), error = dialog.querySelector('[role=alert]'); list.replaceChildren(); error.textContent = '';
+    for (const option of $('lang').options) { const b = document.createElement('button'); b.type = 'button'; b.textContent = option.textContent; b.classList.toggle('is-selected', option.value === chosen); b.setAttribute('aria-pressed', String(option.value === chosen)); b.onclick = () => { chosen = option.value; for (const el of list.children) { el.classList.toggle('is-selected', el === b); el.setAttribute('aria-pressed', String(el === b)); } }; list.append(b); }
+    dialog.querySelector('form').onsubmit = async e => {
+        e.preventDefault(); if (!chosen) { error.textContent = 'Choose a report language.'; return; }
+        const button = dialog.querySelector('.aa-pref-submit'); button.disabled = true;
+        try {
+            const r = await aaPreference({ action: 'save', dob: aaDobInput()?.value || '', language: chosen });
+            if (r.report_id) { aaGoToReport(r.report_id); return; }
+            $('lang').value = chosen; $('lang').onchange(); aaSaveDraft(); dialog.close();
+        } catch (err) { error.textContent = err.message; } finally { button.disabled = false; }
+    };
+    if (!dialog.open) dialog.showModal();
+}
+function aaErrorPopup(message) {
+    let dialog = document.getElementById('aaErrorDialog');
+    if (!dialog) { dialog = document.createElement('dialog'); dialog.id = 'aaErrorDialog'; dialog.innerHTML = '<div class="aa-error-symbol" aria-hidden="true">!</div><h2></h2><p></p><button type="button"></button>'; document.body.append(dialog); dialog.querySelector('button').onclick = () => dialog.close(); dialog.setAttribute('aria-label', 'Input error'); }
+    const lang = document.getElementById('lang')?.value;
+    const labels = ({ ta: ['விவரங்களைச் சரிபார்க்கவும்', 'சரி'], ml: ['വിവരങ്ങൾ പരിശോധിക്കുക', 'ശരി'] })[lang] || ['Please check your details', 'OK'];
+    dialog.querySelector('h2').textContent = labels[0]; dialog.querySelector('p').textContent = String(message); dialog.querySelector('button').textContent = labels[1]; if (!dialog.open) dialog.showModal();
+}
+
+// The report id lives in the server session, not in the address bar.
+function aaReportUrl() { return new URL(boot.reportUrl, location.href).href; }
+// Pure lookup used at submit time. Errors propagate; they are never treated as "no report".
+async function aaLookupDob(dob) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return false;
+    const r = await paymentRequest({ action: 'lookup', dob });
+    if (r.id && aaDobInput()?.value === dob) { aaGoToReport(r.id); return true; } return false;
+}
+// Changing the DOB field (or the toolbar DOB) checks the database immediately and saves the DOB.
+function aaBindDob() {
+    const input = aaDobInput(); if (!input) return;
+    input.addEventListener('change', async () => {
+        aaSyncLanguageToolbar(); aaSaveDraft();
+        const dob = input.value; if (!dob || !input.validity.valid) return;
+        const seq = ++aaDobSeq;
+        try {
+            const r = await aaPreference({ action: 'dob', dob });
+            if (seq !== aaDobSeq || input.value !== dob) return; // a newer change superseded this one
+            if (r.report_id) aaGoToReport(r.report_id);
+        } catch (e) { if (seq === aaDobSeq) aaErrorPopup(e.message); }
+    });
 }

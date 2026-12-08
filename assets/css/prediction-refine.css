@@ -1,0 +1,924 @@
+/* AARADHANAI report-only refinements */
+.aa-plan,
+.aa-plan #report,
+.aa-plan .technical,
+.aa-plan .panel,
+.aa-plan .charts,
+.aa-plan .charts>div {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box
+}
+
+.aa-plan #report {
+    width: 100%;
+    max-width: 1000px;
+    margin: 24px auto 100px;
+    padding: clamp(12px, 3vw, 32px);
+    border-radius: 16px;
+    background: #fffdf8
+}
+
+.aa-plan .technical .panel,
+.aa-plan .pred {
+    border-radius: 12px;
+    padding: clamp(12px, 2vw, 24px);
+    margin-bottom: 18px
+}
+
+.aa-plan .chart-detail,
+.aa-plan #bh,
+.aa-plan .chart-detail>div:has(>table) {
+    overflow-x: auto;
+    max-width: 100%;
+    overscroll-behavior-inline: contain
+}
+
+.aa-plan .technical table {
+    table-layout: auto !important;
+    width: 100%;
+    border-collapse: collapse;
+    word-break: normal !important;
+    overflow-wrap: normal !important
+}
+
+.aa-plan .technical table th,
+.aa-plan .technical table td {
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.55
+}
+
+.aa-plan #pl_t {
+    min-width: 690px
+}
+
+.aa-plan #yg {
+    min-width: 480px
+}
+
+.aa-plan #ds {
+    min-width: 420px
+}
+
+.aa-plan #bh table {
+    min-width: 320px
+}
+
+.aa-plan #pl_t th,
+.aa-plan #pl_t td,
+.aa-plan #ds th,
+.aa-plan #ds td {
+    white-space: nowrap
+}
+
+.aa-plan #prof th,
+.aa-plan #prof td {
+    white-space: normal;
+    overflow-wrap: break-word !important
+}
+
+.aa-plan .charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px
+}
+
+.aa-plan .chart {
+    width: 100%;
+    max-width: 360px;
+    margin: auto;
+    box-sizing: border-box
+}
+
+.aa-plan .aa-print-actions {
+    position: static !important;
+    text-align: right;
+    z-index: auto;
+    margin: 12px 0
+}
+
+.aa-plan .aa-print-actions .btn {
+    font-size: 12px;
+    padding: 8px 14px;
+    min-height: 36px;
+    box-shadow: none
+}
+
+.aa-plan .aa-pay-dock {
+    width: min(90vw, 360px);
+    padding: 10px;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px #35101824
+}
+
+.aa-plan .aa-pay-dock .btn {
+    font-size: 13px;
+    min-height: 44px;
+    padding: 10px 12px;
+    box-shadow: none;
+    transition: none
+}
+
+.aa-plan .aa-pay-dock p {
+    font-size: 11px;
+    margin: 6px 0 0
+}
+
+.aa-plan .aa-mask {
+    display: inline-block;
+    vertical-align: baseline;
+    max-width: 100%;
+    color: #b5a17d;
+    background: #e8ddc6;
+    border-radius: 4px;
+    filter: blur(2px);
+    font-size: .85em;
+    letter-spacing: .06em;
+    user-select: none;
+    pointer-events: none
+}
+
+.aa-plan .aa-locked-lines {
+    background: none;
+    padding: 10px;
+    border: 1px dashed #d9c5a3;
+    font-size: 12px;
+    margin: 16px 0 0
+}
+
+.aa-plan .pt {
+    line-height: 1.9;
+    overflow-wrap: break-word
+}
+
+.aa-plan .pt h3 {
+    margin: 18px 0 8px
+}
+
+.aa-plan #ld {
+    padding: 24px;
+    border-radius: 14px;
+    background: #fff9ec;
+    box-shadow: none
+}
+
+.aa-loading-mark {
+    font-size: 32px;
+    color: #a77b39;
+    line-height: 1;
+    margin: 0 auto 12px
+}
+
+.aa-plan #ld h2 {
+    font-size: 18px
+}
+
+.aa-plan #ld .pb {
+    height: 7px;
+    background: #e8ddc6;
+    border-radius: 20px;
+    overflow: hidden
+}
+
+.aa-plan #ld #lb {
+    height: 100%;
+    transition: none
+}
+
+.aa-plan #ld .btn {
+    font-size: 12px;
+    min-height: 36px
+}
+
+@media(max-width:600px) {
+    .aa-plan #report {
+        padding: 10px
+    }
+
+    .aa-plan .charts {
+        grid-template-columns: minmax(0, 1fr)
+    }
+
+    .aa-plan .technical .panel,
+    .aa-plan .pred {
+        padding: 12px
+    }
+
+    .aa-plan .pt {
+        font-size: 14px
+    }
+
+    .aa-plan #prof th,
+    .aa-plan #prof td {
+        font-size: 12px;
+        padding: 8px
+    }
+
+    .aa-plan .cover {
+        padding: 24px 12px
+    }
+}
+
+@media print {
+
+    .aa-plan .aa-pay-dock,
+    .aa-plan #payPreview,
+    .aa-plan .aa-print-actions {
+        display: none !important
+    }
+
+    .aa-plan #report {
+        margin: 0;
+        padding: 0;
+        max-width: none
+    }
+
+    .aa-plan .chart-detail,
+    .aa-plan #bh,
+    .aa-plan .chart-detail>div:has(>table) {
+        overflow: visible
+    }
+
+    .aa-plan .technical table {
+        min-width: 0 !important
+    }
+
+    .aa-plan .technical table th,
+    .aa-plan .technical table td {
+        white-space: normal !important;
+        font-size: 9pt;
+        padding: 5px
+    }
+}
+
+.aa-loading-mark {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    border: 1px solid #c69a48;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg, #c69a48 0deg 1deg, transparent 1deg 30deg);
+    display: grid;
+    place-items: center;
+    margin: 0 auto 18px
+}
+
+.aa-loading-mark i {
+    position: absolute;
+    inset: 9px;
+    border: 1px solid #decba6;
+    border-radius: 50%;
+    animation: aaOrbit 4s linear infinite
+}
+
+.aa-loading-mark i:before {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #c69a48;
+    box-shadow: 0 0 10px #c69a48
+}
+
+.aa-loading-mark b {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff0c9, #c69a48 65%, #965d25);
+    box-shadow: 0 0 18px #c69a4866
+}
+
+@keyframes aaOrbit {
+    to {
+        transform: rotate(360deg)
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .aa-loading-mark i {
+        animation: none
+    }
+}
+
+.aa-report-pending {
+    max-width: 720px;
+    margin: 24px auto;
+    padding: clamp(20px, 5vw, 44px);
+    text-align: center;
+    background: #fffdf8;
+    border: 1px solid #d9c5a3;
+    border-radius: 16px;
+    color: #55242b;
+}
+
+.aa-pending-icon {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    border: 1px solid #b98e49;
+    background: radial-gradient(circle, #b98e49 0 14%, #fff9ec 15% 55%, transparent 56%), repeating-conic-gradient(#b98e49 0deg 1deg, transparent 1deg 30deg);
+}
+
+.aa-report-pending h2 {
+    font-size: clamp(18px, 3vw, 25px);
+    line-height: 1.6;
+}
+
+.aa-report-pending p {
+    background: #f6eddb;
+    padding: 14px;
+    border-radius: 8px;
+    line-height: 1.8;
+}
+
+/* Stationary database logo and real topic progress */
+.aa-plan #ld {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 99999;
+    width: 100% !important;
+    height: 100dvh;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: clamp(20px, 5vh, 48px) 18px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: radial-gradient(ellipse at top, #42242c, #160d13 65%) !important;
+    color: #f7e8d0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    text-align: center
+}
+
+html:has(.aa-plan #ld[style*="display: block"]) {
+    overflow: hidden
+}
+
+.aa-plan #ld>* {
+    max-width: 440px;
+    margin-left: auto;
+    margin-right: auto
+}
+
+.aa-loader-brand {
+    letter-spacing: 4px;
+    font-size: 13px;
+    color: #dfbf85;
+    margin-bottom: 24px
+}
+
+.aa-plan #ld .aa-logo-progress {
+    position: relative;
+    width: 160px;
+    height: 160px;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 24px;
+    border-radius: 50%;
+    box-shadow: 0 0 45px #c69a4822
+}
+
+.aa-logo-progress svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg)
+}
+
+.aa-ring-track,
+.aa-ring-progress {
+    fill: none;
+    stroke-width: 4
+}
+
+.aa-ring-track {
+    stroke: #49333a
+}
+
+.aa-ring-progress {
+    stroke: #e8bd71;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    stroke-linecap: round;
+    transition: stroke-dashoffset .35s ease
+}
+
+.aa-logo-progress img {
+    width: 132px !important;
+    height: 132px !important;
+    object-fit: contain;
+    border-radius: 50%;
+    animation: none !important;
+    transform: none !important;
+    border: 1px solid #9b7848;
+    background: #160d13
+}
+
+.aa-plan #ld #lt {
+    color: #fff !important;
+    font-size: clamp(18px, 4vw, 24px);
+    line-height: 1.5
+}
+
+.aa-plan #ld .note {
+    color: #dfbf85 !important;
+    line-height: 1.7
+}
+
+.aa-plan #ld #lc {
+    margin-bottom: 18px;
+    overflow-wrap: anywhere
+}
+
+.aa-plan #ld .pb {
+    background: #49333a !important;
+    height: 5px;
+    margin: 18px auto
+}
+
+.aa-plan #ld #lb {
+    background: #e8bd71 !important;
+    transition: width .35s ease
+}
+
+.aa-plan #ld #lp {
+    font-weight: 700;
+    color: #f4d9a7
+}
+
+.aa-plan #ld #aaLoadingTopics {
+    display: grid;
+    gap: 8px;
+    margin-top: 24px;
+    text-align: left
+}
+
+.aa-topic-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #ffffff15;
+    border-radius: 10px;
+    font-size: 13px;
+    color: #e2d5ce
+}
+
+.aa-topic-row span {
+    min-width: 0;
+    overflow-wrap: anywhere
+}
+
+.aa-topic-row small {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: #bca8a3
+}
+
+.aa-topic-row.is-active {
+    border-color: #c69a48;
+    background: #c69a4810
+}
+
+.aa-topic-row.is-active small {
+    color: #e8bd71
+}
+
+.aa-topic-row.is-done small {
+    color: #a9d6b3
+}
+
+@media(max-width:600px) {
+    .aa-plan #ld .aa-logo-progress {
+        width: 136px;
+        height: 136px
+    }
+
+    .aa-logo-progress img {
+        width: 110px !important;
+        height: 110px !important
+    }
+
+    .aa-topic-row {
+        font-size: 12px
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    .aa-ring-progress,
+    .aa-plan #ld #lb {
+        transition: none !important
+    }
+}
+
+@media print {
+    .aa-plan #ld {
+        display: none !important
+    }
+}
+
+/* Golden cosmic halo; original DB logo stays readable. */
+.aa-plan #ld {
+    background: radial-gradient(ellipse at 50% 24%, #76501d55, transparent 42%), radial-gradient(ellipse at 50% 0%, #302020, #100d12 70%) !important
+}
+
+.aa-plan #ld .aa-logo-progress {
+    width: 190px;
+    height: 190px;
+    margin: 36px auto;
+    isolation: isolate;
+    box-shadow: 0 0 38px #e6ac5266, 0 0 90px #e6ac5233;
+    animation: aaHalo 3s ease-in-out infinite alternate
+}
+
+.aa-logo-progress:before,
+.aa-logo-progress:after {
+    content: '';
+    position: absolute;
+    inset: -18px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: -1;
+    background: repeating-conic-gradient(from 0deg, transparent 0deg 13deg, #f4d38b55 14deg 14.5deg, transparent 15deg 30deg);
+    mask-image: radial-gradient(transparent 57%, black 65%, transparent 73%);
+    animation: aaOrbit 24s linear infinite
+}
+
+.aa-logo-progress:after {
+    inset: -35px;
+    animation-direction: reverse;
+    opacity: .6
+}
+
+.aa-logo-progress img {
+    width: 158px !important;
+    height: 158px !important;
+    box-shadow: 0 0 20px #e8bd7188;
+    border: 2px solid #e8bd71
+}
+
+@keyframes aaHalo {
+    to {
+        box-shadow: 0 0 60px #e6ac5299, 0 0 120px #e6ac5244
+    }
+}
+
+#aaErrorDialog {
+    width: min(90vw, 390px);
+    box-sizing: border-box;
+    border: 1px solid #d8b879;
+    border-radius: 20px;
+    background: #fffdf8;
+    color: #50151f;
+    text-align: center;
+    padding: 28px;
+    box-shadow: 0 20px 80px #0005;
+    z-index: 100000
+}
+
+#aaErrorDialog::backdrop {
+    background: #160d13aa;
+    backdrop-filter: blur(5px)
+}
+
+.aa-error-symbol {
+    margin: auto;
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #f4e5cb;
+    color: #93652d;
+    font-size: 26px;
+    font-weight: 700
+}
+
+#aaErrorDialog h2 {
+    font-size: 20px;
+    margin: 16px 0 8px
+}
+
+#aaErrorDialog p {
+    line-height: 1.7;
+    overflow-wrap: anywhere
+}
+
+#aaErrorDialog button {
+    background: #50151f;
+    color: white;
+    border: 0;
+    border-radius: 10px;
+    padding: 12px 28px;
+    width: 100%;
+    margin-top: 12px;
+    cursor: pointer
+}
+
+@media(max-width:600px) {
+    .aa-plan #ld .aa-logo-progress {
+        width: 150px;
+        height: 150px
+    }
+
+    .aa-logo-progress img {
+        width: 122px !important;
+        height: 122px !important
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    .aa-plan #ld .aa-logo-progress,
+    .aa-logo-progress:before,
+    .aa-logo-progress:after {
+        animation: none
+    }
+}
+
+#aaLanguageDialog {
+    width: min(420px, calc(100% - 36px));
+    box-sizing: border-box;
+    border: 1px solid #d9c5a3;
+    border-radius: 20px;
+    padding: 28px;
+    background: #fffdf8;
+    color: #50151f;
+    text-align: center;
+    box-shadow: 0 24px 90px #160d1355
+}
+
+#aaLanguageDialog::backdrop {
+    background: #160d13aa;
+    backdrop-filter: blur(5px)
+}
+
+#aaLanguageDialog h2 {
+    font-size: 22px;
+    margin: 0 0 10px
+}
+
+#aaLanguageDialog p {
+    font-size: 14px;
+    color: #74695b
+}
+
+.aa-language-options {
+    display: grid;
+    gap: 10px;
+    margin-top: 22px
+}
+
+.aa-language-options button {
+    font: inherit;
+    color: #50151f;
+    background: #fff9ec;
+    border: 1px solid #d9c5a3;
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer
+}
+
+.aa-language-options button:hover,
+.aa-language-options button.is-selected {
+    border-color: #b98e49;
+    background: #f6eddb
+}
+
+.aa-language-options button:focus-visible {
+    outline: 2px solid #50151f;
+    outline-offset: 3px
+}
+
+.aa-plan #ld .aa-logo-progress {
+    perspective: 700px;
+    box-shadow: 0 12px 28px #0009, 0 0 70px #e9b74e66, inset 0 0 18px #e8bd7144
+}
+
+.aa-logo-progress img {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 5px 8px #0008)
+}
+
+.aa-logo-progress:before {
+    animation: aaOrbit 12s linear infinite
+}
+
+.aa-logo-progress:after {
+    animation: aaOrbit 19s linear infinite reverse
+}
+
+.aa-wait-note {
+    font-size: 12px;
+    color: #dfbf85;
+    line-height: 1.7;
+    margin: 18px auto 12px
+}
+
+#aaLeaveReport {
+    background: #e8bd71;
+    color: #24180d;
+    border: 0;
+    border-radius: 10px;
+    padding: 12px 22px;
+    font-weight: 600;
+    cursor: pointer
+}
+
+#aaLeaveReport[hidden] {
+    display: none !important
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    .aa-logo-progress:before,
+    .aa-logo-progress:after {
+        animation: none
+    }
+}
+
+/* Selected report language — plan pages only */
+.aa-language-toolbar {
+    display: flex;
+    justify-content: flex-start;
+    margin: 0 0 14px;
+    min-width: 0
+}
+
+.aa-language-toolbar[hidden] {
+    display: none !important
+}
+
+.aa-language-change {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    max-width: 100%;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border: 1px solid #d9c5a3;
+    border-radius: 12px;
+    background: #fffdf8;
+    color: #50151f;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+    box-sizing: border-box
+}
+
+.aa-language-change svg {
+    flex: none;
+    color: #a77b39
+}
+
+.aa-language-change strong {
+    font-weight: 650;
+    overflow-wrap: anywhere
+}
+
+.aa-language-action {
+    color: #79552b;
+    border-left: 1px solid #d9c5a3;
+    padding-left: 10px;
+    font-weight: 600
+}
+
+.aa-language-change:hover {
+    background: #fff5e3;
+    border-color: #b98e49
+}
+
+.aa-language-change:focus-visible {
+    outline: 2px solid #b98e49;
+    outline-offset: 3px
+}
+
+@media(max-width:600px) {
+    .aa-language-change {
+        font-size: 12px;
+        padding: 9px 11px;
+        gap: 7px
+    }
+
+    .aa-language-toolbar {
+        margin-bottom: 12px
+    }
+}
+
+@media print {
+    .aa-language-toolbar {
+        display: none !important
+    }
+}
+
+.aa-plan .aa-language-toolbar {
+    width: min(100%, 975px);
+    margin: 0 auto 16px;
+    justify-content: flex-start
+}
+
+.aa-plan .aa-language-change {
+    min-height: 44px
+}
+
+.aa-plan .aa-language-toolbar:not([hidden]) {
+    display: flex !important
+}
+
+@media(max-width:600px) {
+    .aa-plan .aa-language-toolbar {
+        margin-bottom: 12px
+    }
+
+    .aa-plan .aa-language-change {
+        max-width: 100%
+    }
+}
+
+.aa-plan .aa-language-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center
+}
+
+.aa-plan .aa-language-change {
+    min-width: 0;
+    white-space: normal
+}
+
+#aaLanguageDialog {
+    max-height: calc(100dvh - 32px);
+    overflow: auto
+}
+
+#aaPreferences {
+    display: grid;
+    gap: 12px;
+    text-align: left
+}
+
+#aaPreferences h2,
+#aaPreferences p {
+    margin: 0
+}
+
+#aaPopupDob {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 46px;
+    border: 1px solid #d9c5a3;
+    border-radius: 10px;
+    padding: 10px;
+    background: #fff;
+    color: #50151f;
+    font: inherit
+}
+
+#aaPreferences .aa-language-options {
+    margin: 0;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr))
+}
+
+.aa-pref-submit {
+    background: #50151f;
+    color: white;
+    border: 0;
+    border-radius: 10px;
+    padding: 14px;
+    font: inherit;
+    cursor: pointer
+}
+
+.aa-pref-submit:disabled {
+    opacity: .6
+}
+
+#aaPreferenceError {
+    color: #a12626;
+    overflow-wrap: anywhere
+}
+
+@media(max-width:600px) {
+    .aa-plan .aa-language-change {
+        width: 100%;
+        justify-content: space-between
+    }
+
+    #aaLanguageDialog {
+        padding: 20px
+    }
+}

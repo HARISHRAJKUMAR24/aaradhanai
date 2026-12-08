@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/config/autoload.php';
 require_once __DIR__ . '/config/website-theme.php';
-require_once __DIR__ . '/config/customer-auth.php';
+require_once __DIR__ . '/config/report-payment.php';
 
 header('Cache-Control: no-store, private');
 
@@ -16,6 +16,7 @@ $d = customerFindAstroDomain($db, $slug);
 if (
     !$d ||
     (int) ($d['status'] ?? 0) !== 1 ||
+    !empty($d['trash_status']) ||
     ($d['publish_status'] ?? '') !== 'published'
 ) {
     header(
@@ -32,6 +33,87 @@ $customer = caUser($db);
 if (!$customer) {
     header('Location: ' . rtrim(SITE_URL, '/') . '/start/' . rawurlencode($d['slug']), true, 302);
     exit;
+}
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    throw new RuntimeException('Customer session is not initialized by autoload.');
+}
+if (!is_string($_SESSION['astro_customer_csrf'] ?? null) || $_SESSION['astro_customer_csrf'] === '') {
+    $_SESSION['astro_customer_csrf'] = bin2hex(random_bytes(32));
+}
+rpPrepareOwner($db, $customer);
+$reportMode = defined('AA_REPORT_PAGE');
+$base = rtrim(SITE_URL, '/');
+$reportId = 0;
+$cleanReportUrl = $base . '/report/' . rawurlencode($d['slug']);
+if ($reportMode) {
+    // The report id is never required in the URL. Order: (1) a legacy ?id= link, (2) the report
+    // opened in this session, (3) the remembered date of birth (works from any browser).
+    $currentReport = null;
+    $legacyId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+    $candidate = $legacyId ?: rpRemembered($d);
+    if ($candidate) {
+        try {
+            $currentReport = rpFind($db, $customer, $candidate, (int)$d['id']);
+        } catch (Throwable $e) {
+            $currentReport = null;
+        }
+    }
+    if (!$currentReport) {
+        try {
+            $pref = rpPrefLoad($db, $customer, $d);
+            if ($pref['dob']) $currentReport = rpByDob($db, $customer, $d, $pref['dob']);
+        } catch (Throwable $e) {
+            error_log('Report lookup failed: ' . get_class($e) . ' ' . $e->getMessage());
+        }
+    }
+    if (!$currentReport) {
+        header('Location: ' . $base . '/plan/' . rawurlencode($slug), true, 302);
+        exit;
+    }
+    $reportId = (int)$currentReport['id'];
+    rpRemember($d, $reportId);
+    // Old links such as /report/slug?id=13 are cleaned: the address bar never shows the id.
+    if (isset($_GET['id'])) {
+        header('Location: ' . $cleanReportUrl, true, 302);
+        exit;
+    }
+    // Remember this report's DOB + language so the plan page restores them (best effort).
+    try {
+        rpPrefSave(
+            $db,
+            $customer,
+            $d,
+            rpDob($d, json_decode($currentReport['input_json'], true, 32, JSON_THROW_ON_ERROR)),
+            (string)$currentReport['language_code']
+        );
+    } catch (Throwable $e) {
+        error_log('Plan preference sync failed: ' . get_class($e) . ' ' . $e->getMessage());
+    }
+}
+
+// ?edit=1 is used by "Edit birth details" so the saved DOB does not bounce straight back to the report.
+$editMode = !$reportMode && isset($_GET['edit']);
+// One-shot flag set by caLogin(): ask for the DOB once after each login, never on refresh.
+$freshLogin = false;
+if (!$reportMode && !empty($_SESSION['aa_login_dob_prompt'])) {
+    $freshLogin = true;
+    unset($_SESSION['aa_login_dob_prompt']);
+}
+// Refresh / revisit with a saved DOB that already has an authorized report: go straight to it.
+// A database failure is logged and the page continues; the page's own preference call then
+// surfaces the error instead of silently treating it as "no report".
+if (!$reportMode && !$editMode && !$freshLogin) {
+    try {
+        $savedPref = rpPrefLoad($db, $customer, $d);
+        if ($savedPref['dob'] && ($existingReport = rpByDob($db, $customer, $d, $savedPref['dob']))) {
+            rpRemember($d, (int)$existingReport['id']);
+            header('Location: ' . $cleanReportUrl, true, 302);
+            exit;
+        }
+    } catch (Throwable $e) {
+        error_log('Plan existing-report check failed: ' . get_class($e) . ' ' . $e->getMessage());
+    }
 }
 
 $config = [
@@ -217,6 +299,15 @@ $config = [
         }
 
 
+        .aa-locked-lines {
+            margin: 18px 0;
+            padding: 36px 12px 12px;
+            text-align: center;
+            color: var(--aa-primary);
+            background: repeating-linear-gradient(to bottom, transparent 0 8px, var(--aa-border) 8px 14px, transparent 14px 22px);
+            border-radius: 10px;
+        }
+
         .aa-pay-dock {
             position: fixed;
             bottom: max(16px, env(safe-area-inset-bottom));
@@ -269,6 +360,144 @@ $config = [
             }
         }
     </style>
+    <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/prediction-refine.css?v=18">
+    <style>
+        .aa-plan .aa-language-toolbar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            width: min(100%, 960px);
+            margin: 24px auto 20px;
+        }
+
+        .aa-plan .aa-language-change {
+            max-width: 100%;
+            min-width: 0;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .aa-plan .birth-layout {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .aa-plan .birth-layout .panel {
+            min-width: 0;
+            box-sizing: border-box;
+        }
+
+        .aa-pref-dialog {
+            box-sizing: border-box;
+            width: min(460px, calc(100% - 32px));
+            max-height: calc(100dvh - 32px);
+            overflow: auto;
+            border: 1px solid var(--aa-border, #d7c8a8);
+            border-radius: 22px;
+            padding: 24px;
+            background: var(--aa-surface, #fffdf8);
+            color: var(--aa-heading, #50151f);
+            box-shadow: 0 24px 80px #21070e40;
+        }
+
+        .aa-pref-dialog::backdrop {
+            background: #21070e88;
+            backdrop-filter: blur(5px);
+        }
+
+        .aa-pref-dialog h2 {
+            margin: 0 0 10px;
+            font-size: 24px;
+        }
+
+        .aa-pref-dialog p {
+            margin: 0 0 18px;
+            line-height: 1.5;
+        }
+
+        .aa-pref-dialog label {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .aa-pref-dialog input {
+            box-sizing: border-box;
+            width: 100%;
+            min-height: 52px;
+            padding: 12px;
+            border: 1px solid var(--aa-border, #d7c8a8);
+            border-radius: 12px;
+            font: inherit;
+        }
+
+        .aa-pref-dialog .aa-language-options {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .aa-pref-dialog .aa-language-options button {
+            min-height: 54px;
+            border: 1px solid var(--aa-border, #d7c8a8);
+            border-radius: 12px;
+            background: var(--aa-background, #faf4e8);
+            color: inherit;
+            font: inherit;
+            overflow-wrap: anywhere;
+        }
+
+        .aa-pref-dialog .aa-language-options .is-selected {
+            background: var(--aa-primary, #50151f);
+            color: white;
+        }
+
+        .aa-pref-dialog .aa-pref-submit {
+            width: 100%;
+            min-height: 48px;
+            border: 0;
+            border-radius: 12px;
+            background: var(--aa-primary, #50151f);
+            color: white;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .aa-pref-dialog .aa-pref-error {
+            color: #a32222;
+            margin: 12px 0;
+        }
+
+        .aa-pref-dialog button:disabled {
+            opacity: .6;
+        }
+
+        @media(max-width:600px) {
+            .aa-plan .intro h1 {
+                font-size: clamp(26px, 7vw, 38px);
+                line-height: 1.18;
+                overflow-wrap: anywhere;
+            }
+
+            .aa-plan .aa-language-toolbar {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .aa-plan .aa-language-change {
+                width: 100%;
+            }
+
+            .aa-plan .birth-layout {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .aa-pref-dialog {
+                padding: 20px;
+            }
+        }
+    </style>
 </head>
 
 <body>
@@ -280,7 +509,21 @@ $config = [
             <h1><?= h($d['name']) ?></h1>
             <p><?= h($d['short_description'] ?? '') ?></p>
         </section>
-        <div class="birth-layout">
+        <?php if (!$reportMode): ?>
+            <div class="aa-language-toolbar noprint" id="aaLanguageToolbar">
+                <button type="button" id="aaChangeLanguage" class="aa-language-change" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" />
+                    </svg>
+                    <span id="aaChosenLanguageLabel">Report language</span>
+                    <strong id="aaChosenLanguage">Choose language</strong>
+                    <span class="aa-language-action" id="aaChangeLanguageLabel">Change</span>
+                </button>
+                <button type="button" id="aaChangeDob" class="aa-language-change" aria-haspopup="dialog"><span>Date of birth</span><strong id="aaChosenDob">Choose DOB</strong><span class="aa-language-action">Change</span></button>
+            </div>
+        <?php endif; ?>
+        <div class="birth-layout" <?= $reportMode ? ' hidden style="display:none"' : '' ?>>
             <aside class="guide"><span class="eyebrow">HOW IT WORKS</span>
                 <h2>Your birth chart, explained.</h2>
                 <div class="step"><b>01</b>
@@ -317,20 +560,13 @@ $config = [
 
         <section id="payPreview" hidden style="position:relative;padding:24px;border:1px solid var(--aa-border);border-radius:20px;margin:24px 0;background:var(--aa-surface)">
             <h2>Unlock your personal report</h2>
-            <div aria-hidden="true" style="filter:blur(4px);opacity:.55">
-                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:95%"></p>
-                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:75%"></p>
-                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:88%"></p>
-                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:65%"></p>
-                <p style="height:12px;background:var(--aa-border);border-radius:8px;width:90%"></p>
-            </div>
-            <p>Complete secure payment to generate your prediction.</p>
+            <p>Your birth chart and limited interpretations are available below. Pay to read the complete report.</p>
             <div class="aa-pay-dock"><button type="button" class="btn" id="payUnlock">Pay &amp; Unlock</button>
                 <p id="payStatus" role="status"></p>
             </div>
         </section>
-        <section id="report" aria-label="Personal horoscope report">
-            <div class="report-toolbar noprint"><span>PERSONAL HOROSCOPE REPORT</span><a href="#f">Edit birth details</a></div>
+        <section id="report" <?= $reportMode ? 'style="display:block"' : '' ?> aria-label="Personal horoscope report">
+            <div class="report-toolbar noprint"><span>PERSONAL HOROSCOPE REPORT</span><a href="<?= h($base . '/plan/' . rawurlencode($slug) . '?edit=1') ?>">Edit birth details</a></div>
             <div class="cover">
                 <div class="report-kicker">TRADITIONAL VEDIC ASTROLOGY</div>
                 <img class="report-logo" src="<?= h(customerLogo()) ?>" alt="AARADHANAI logo">
@@ -379,15 +615,22 @@ $config = [
                     <div class="bg" id="bh"></div>
                 </section>
             </div>
-            <div class="noprint panel" id="ld" style="display:none;text-align:center">
-                <div class="sp"></div>
+            <div class="noprint panel" id="ld" style="display:<?= $reportMode ? 'block' : 'none' ?>;text-align:center">
+                <div class="aa-loader-brand"><?= h(getSiteSetting('site_name', 'AARADHANAI')) ?></div>
+                <div class="aa-logo-progress"><svg viewBox="0 0 160 160" aria-hidden="true">
+                        <circle cx="80" cy="80" r="74" class="aa-ring-track" />
+                        <circle cx="80" cy="80" r="74" pathLength="100" id="aaProgressRing" class="aa-ring-progress" />
+                    </svg><img src="<?= h(customerLogo()) ?>" alt="AARADHANAI" loading="eager"></div>
                 <h2 id="lt" style="margin-bottom:6px">உங்கள் ஜாதக பலன்கள் தயாராகின்றன…</h2>
                 <div class="note" id="lc">தயவுசெய்து பக்கத்தை மூட வேண்டாம்.</div>
-                <div class="pb">
+                <div class="pb" role="progressbar" aria-label="Report progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                     <div id="lb"></div>
                 </div>
                 <div class="note" style="display:flex;justify-content:space-between"><span id="ln">0 / 0</span><span id="le"></span><span id="lp">0%</span></div>
-                <div class="row" style="justify-content:center"><button class="btn s" type="button" id="stop">நிறுத்து / Stop</button></div>
+                <div id="aaLoadingTopics" aria-live="polite"></div>
+                <p class="aa-wait-note" id="aaWaitNote"></p>
+                <button type="button" id="aaLeaveReport" hidden>Leave page / பின்னர் பார்க்கவும்</button>
+
             </div>
             <button type="button" class="btn noprint" id="resumeReport" hidden>Resume Prediction / தொடரவும்</button>
             <div id="preds" style="display:none"></div>
@@ -397,9 +640,9 @@ $config = [
     <?php require __DIR__ . '/includes/footer.php'; ?>
 
     <script id="astroConfig" type="application/json">
-        <?= json_encode(['config' => $config, 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
+        <?= json_encode(['config' => $config, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
     </script>
-    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=retry2" defer></script>
+    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=report21" defer></script>
 </body>
 
 </html>
