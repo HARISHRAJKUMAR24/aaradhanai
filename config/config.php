@@ -5,6 +5,9 @@ declare(strict_types=1);
 // Share the existing admin database and encryption configuration.
 require_once dirname(__DIR__, 2) . '/admin.aaradhanai.in/config/config.php';
 
+// All PHP date()/DateTime defaults use Indian time.
+date_default_timezone_set('Asia/Kolkata');
+
 if (!defined('SITE_URL')) {
     define('SITE_URL', 'http://localhost/aaradhanai.in');
 }
