@@ -187,7 +187,7 @@ $aaEscape = static fn($value) => htmlspecialchars(
     }
 
     #aaCosmicLoader.aa-reveal .aa-brand {
-        animation: aaBrandArrival 1.45s linear forwards;
+        animation: aaBrandArrival 1.05s linear forwards;
     }
 
     @keyframes aaBrandArrival {
@@ -217,7 +217,7 @@ $aaEscape = static fn($value) => htmlspecialchars(
     }
 
     #aaCosmicLoader.aa-reveal .aa-name {
-        animation: aaNameDrift .65s ease-out .65s both;
+        animation: aaNameDrift .5s ease-out .45s both;
     }
 
     @keyframes aaNameDrift {
@@ -415,7 +415,7 @@ $aaEscape = static fn($value) => htmlspecialchars(
     ========================================== */
 
     #aaCosmicLoader.aa-warp .aa-brand {
-        animation: aaBrandDeparture .85s cubic-bezier(.55, .05, .8, .4) forwards;
+        animation: aaBrandDeparture .65s cubic-bezier(.55, .05, .8, .4) forwards;
     }
 
     @keyframes aaBrandDeparture {
@@ -453,7 +453,7 @@ $aaEscape = static fn($value) => htmlspecialchars(
     }
 
     #aaCosmicLoader.aa-warp .aa-landing-light {
-        animation: aaLandingLight .85s ease-out forwards;
+        animation: aaLandingLight .65s ease-out forwards;
     }
 
     @keyframes aaLandingLight {
@@ -779,15 +779,17 @@ $aaEscape = static fn($value) => htmlspecialchars(
 
         const CONFIG = {
 
-            cooldownMs: 5 * 60 * 1000, // Production: 5 * 60 * 1000
+            // Longer gap between repeat preloader plays (30 minutes)
+            cooldownMs: 30 * 60 * 1000,
 
-            duration: 4400,
+            // Quicker loading progress run
+            duration: 2600,
 
-            revealAt: .40,
+            revealAt: .25,
 
-            exitDuration: 1100,
+            exitDuration: 750,
 
-            maxWait: 9500,
+            maxWait: 6000,
 
             desktopStars: 1600,
 
@@ -795,11 +797,11 @@ $aaEscape = static fn($value) => htmlspecialchars(
 
             depth: 1800,
 
-            baseSpeed: 6,
+            baseSpeed: 8,
 
-            maxSpeed: 48,
+            maxSpeed: 54,
 
-            warpSpeed: 145,
+            warpSpeed: 155,
 
             trailLength: 2.5,
 
@@ -1228,7 +1230,7 @@ $aaEscape = static fn($value) => htmlspecialchars(
                 side: -1,
                 vertical: -.18,
                 start: 0,
-                end: 1900,
+                end: 1150,
                 size: .12,
                 rotation: -.38
             },
@@ -1237,8 +1239,8 @@ $aaEscape = static fn($value) => htmlspecialchars(
                 type: "blue",
                 side: 1,
                 vertical: .22,
-                start: 300,
-                end: 2300,
+                start: 180,
+                end: 1380,
                 size: .09,
                 rotation: .25
             },
@@ -1247,8 +1249,8 @@ $aaEscape = static fn($value) => htmlspecialchars(
                 type: "jupiter",
                 side: 1,
                 vertical: -.26,
-                start: 1150,
-                end: 3250,
+                start: 680,
+                end: 1920,
                 size: .15,
                 rotation: -.2
             },
@@ -1257,8 +1259,8 @@ $aaEscape = static fn($value) => htmlspecialchars(
                 type: "moon",
                 side: -1,
                 vertical: .32,
-                start: 1550,
-                end: 3450,
+                start: 920,
+                end: 2050,
                 size: .065,
                 rotation: .3
             }
@@ -1345,9 +1347,9 @@ $aaEscape = static fn($value) => htmlspecialchars(
                 );
 
                 /*
-                 * Perspective approach:
-                 * distant planet becomes larger as
-                 * the virtual camera flies past.
+- Perspective approach:
+- distant planet becomes larger as
+- the virtual camera flies past.
                  */
 
                 const depth = 2.8 - t * 2.57;
@@ -1830,11 +1832,11 @@ $aaEscape = static fn($value) => htmlspecialchars(
                             JSON_INVALID_UTF8_SUBSTITUTE
                     ) ?>;
 
-            } else if (elapsed < 1000) {
+            } else if (elapsed < 600) {
 
                 status = "ENTERING THE UNIVERSE";
 
-            } else if (elapsed < 2100) {
+            } else if (elapsed < 1250) {
 
                 status = "EXPLORING THE COSMOS";
 
@@ -1868,8 +1870,8 @@ $aaEscape = static fn($value) => htmlspecialchars(
         const phase = Math.random() * Math.PI * 2;
         const flights = rasi.map((img, i) => ({
             angle: phase + (lanes[i] + random(-.12, .12)) * Math.PI * 2 / rasi.length,
-            start: 80 + i * 265 + random(0, 70),
-            duration: random(950, 1200),
+            start: 50 + i * 155 + random(0, 45),
+            duration: random(620, 780),
             offset: random(.03, .09),
             spin: random(-32, 32),
             tilt: random(-38, 38)
@@ -2067,7 +2069,7 @@ $aaEscape = static fn($value) => htmlspecialchars(
             root.classList.add('aa-nav-reveal');
             if (!source || !target || !source.naturalWidth || !source.animate) {
                 loader.classList.add('aa-finished');
-                fadeTimer = setTimeout(finish, 650);
+                fadeTimer = setTimeout(finish, 450);
                 return;
             }
             const a = source.getBoundingClientRect(),
@@ -2089,7 +2091,7 @@ $aaEscape = static fn($value) => htmlspecialchars(
             root.classList.add('aa-logo-in-flight');
             document.body.appendChild(clone);
             loader.classList.add('aa-landing');
-            exitTimer = setTimeout(() => loader.classList.add('aa-finished'), 180);
+            exitTimer = setTimeout(() => loader.classList.add('aa-finished'), 120);
             const flight = clone.animate([{
                     transform: 'translate3d(0,0,0) scale(1)'
                 },
@@ -2097,13 +2099,13 @@ $aaEscape = static fn($value) => htmlspecialchars(
                     transform: `translate3d(${b.left-a.left}px,${b.top-a.top}px,0) scale(${b.width/a.width},${b.height/a.height})`
                 }
             ], {
-                duration: 1100,
+                duration: CONFIG.exitDuration,
                 easing: 'cubic-bezier(.45,0,.2,1)',
                 fill: 'forwards'
             });
             flight.onfinish = finish;
             flight.oncancel = finish;
-            fadeTimer = setTimeout(finish, 1500);
+            fadeTimer = setTimeout(finish, CONFIG.exitDuration + 350);
         }
 
         /* ==========================================

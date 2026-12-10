@@ -1,0 +1,256 @@
+/* Prediction dialogs only — account-page visual language, database theme. */
+:is(.aa-pref-dialog, .aa-checkout-dialog, #aaErrorDialog) {
+    box-sizing: border-box;
+    width: min(500px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: clamp(20px, 5vw, 32px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--aa-border, #decba6);
+    border-radius: 24px;
+    background: var(--aa-surface, #fffdf8);
+    color: var(--aa-paragraph, #351018);
+    font-family: var(--aa-paragraph-font, inherit);
+    font-weight: var(--aa-paragraph-weight, 400);
+    box-shadow: 0 24px 80px #160d1340;
+    text-align: start;
+}
+
+:is(.aa-pref-dialog, .aa-checkout-dialog, #aaErrorDialog)::backdrop {
+    background: #160d1377;
+    backdrop-filter: blur(5px)
+}
+
+:is(.aa-pref-dialog, .aa-checkout-dialog, #aaErrorDialog) h2 {
+    font-family: var(--aa-heading-font, inherit);
+    font-weight: var(--aa-heading-weight, 700);
+    font-size: clamp(22px, 5vw, 28px);
+    line-height: 1.35;
+    color: var(--aa-heading, #50151f);
+    margin: 0 0 10px;
+    overflow-wrap: anywhere
+}
+
+:is(.aa-pref-dialog, .aa-checkout-dialog, #aaErrorDialog) p {
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--aa-paragraph, #351018);
+    margin: 8px 0;
+    overflow-wrap: anywhere
+}
+
+.aa-pref-dialog .aa-language-options {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 22px 0
+}
+
+.aa-pref-dialog .aa-language-options button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: start;
+    min-height: 58px;
+    padding: 15px 18px;
+    border: 1px solid var(--aa-border, #decba6);
+    border-radius: 14px;
+    background: var(--aa-background, #fff9ec);
+    color: var(--aa-paragraph, #351018);
+    font: inherit;
+    cursor: pointer
+}
+
+.aa-pref-dialog .aa-language-options button::after {
+    content: '';
+    width: 18px;
+    height: 18px;
+    flex: none;
+    border: 1px solid var(--aa-border, #decba6);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px
+}
+
+.aa-pref-dialog .aa-language-options button.is-selected {
+    border: 1px solid var(--aa-primary, #50151f);
+    box-shadow: inset 0 0 0 1px var(--aa-primary, #50151f);
+    background: color-mix(in srgb, var(--aa-primary, #50151f) 6%, var(--aa-surface, #fffdf8));
+    color: var(--aa-heading, #50151f);
+    font-weight: 700
+}
+
+.aa-pref-dialog .aa-language-options button.is-selected::after {
+    content: '✓';
+    background: var(--aa-primary, #50151f);
+    color: var(--aa-button-text, #fff);
+    border-color: var(--aa-primary, #50151f)
+}
+
+.aa-pref-dialog label {
+    display: block;
+    margin: 20px 0 8px;
+    font-weight: 600
+}
+
+.aa-pref-dialog input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 54px;
+    padding: 12px;
+    border: 1px solid var(--aa-border, #decba6);
+    border-radius: 12px;
+    background: var(--aa-background, #fff9ec);
+    color: var(--aa-paragraph, #351018);
+    font: inherit
+}
+
+.aa-pref-dialog .aa-pref-submit,
+.aa-checkout-dialog button,
+#aaErrorDialog button {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--aa-button-border, var(--aa-primary, #50151f));
+    background: var(--aa-button-bg, var(--aa-primary, #50151f));
+    color: var(--aa-button-text, #fff);
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+    margin: 10px 0 0;
+    box-shadow: none;
+    transform: none
+}
+
+#aaDeliveryDialog .aa-delivery-cancel,
+.aa-checkout-dialog button:is([data-utm-action="payment_back_click"], [data-utm-action="payment_cancel_click"], [data-utm-action="coupon_ignore_click"], [data-utm-action="coupon_remove_click"]) {
+    background: transparent;
+    color: var(--aa-primary, #50151f);
+    border: 1px solid var(--aa-border, #decba6);
+    width: 100%;
+    border-radius: 12px;
+    min-height: 46px
+}
+
+.aa-checkout-dialog section {
+    padding: 16px;
+    margin: 12px 0;
+    border: 1px solid var(--aa-border, #decba6);
+    border-radius: 16px;
+    background: var(--aa-background, #fff9ec)
+}
+
+.aa-checkout-dialog section strong {
+    color: var(--aa-heading, #50151f);
+    letter-spacing: 1px
+}
+
+.aa-checkout-dialog h3 {
+    color: var(--aa-heading, #50151f);
+    margin: 22px 0 10px;
+    font-size: 18px
+}
+
+.aa-checkout-dialog .aa-checkout-total {
+    padding: 16px 0;
+    border-top: 1px solid var(--aa-border, #decba6);
+    font-size: 23px
+}
+
+.aa-checkout-dialog .aa-checkout-savings {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--aa-border, #decba6);
+    background: var(--aa-background, #fff9ec);
+    font-weight: 650
+}
+
+:is(.aa-pref-dialog, .aa-checkout-dialog, #aaErrorDialog) :is(button, input):focus-visible {
+    outline: 2px solid var(--aa-secondary, #b98e49);
+    outline-offset: 3px
+}
+
+:is(.aa-pref-dialog, .aa-checkout-dialog, #aaErrorDialog) button:disabled {
+    opacity: .55;
+    cursor: not-allowed
+}
+
+#aaErrorDialog {
+    text-align: center
+}
+
+#aaErrorDialog .aa-error-symbol {
+    background: var(--aa-background, #fff9ec);
+    color: var(--aa-primary, #50151f);
+    border: 1px solid var(--aa-border, #decba6);
+    margin: 0 auto 16px
+}
+
+.aa-pref-dialog .aa-pref-error:empty {
+    display: none
+}
+
+@media(max-width:480px) {
+    :is(.aa-pref-dialog, .aa-checkout-dialog, #aaErrorDialog) {
+        padding: 20px;
+        border-radius: 18px;
+        width: calc(100% - 24px)
+    }
+}
+
+@media print {
+    :is(.aa-pref-dialog, .aa-checkout-dialog, #aaErrorDialog) {
+        display: none !important
+    }
+}
+
+/* Language popup - two-column layout */
+
+#aaLanguageDialog {
+    width: min(94vw, 520px);
+    max-height: 85dvh;
+    overflow-y: auto;
+}
+
+#aaLanguageDialog .aa-language-options {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+#aaLanguageDialog .aa-language-options button {
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    margin: 0;
+    padding: 12px 14px;
+    text-align: left;
+    border-radius: 12px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+
+    #aaLanguageDialog {
+        width: 94vw;
+        padding: 18px;
+    }
+
+    #aaLanguageDialog .aa-language-options {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px;
+    }
+
+    #aaLanguageDialog .aa-language-options button {
+        padding: 10px;
+        font-size: 12px;
+        min-height: 48px;
+    }
+}

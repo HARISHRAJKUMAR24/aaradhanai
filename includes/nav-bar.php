@@ -1086,6 +1086,42 @@ websiteThemeStyles();
 
                 </a>
 
+                <?php if (!empty($customer)): ?>
+
+    <a href="<?= h(rtrim(SITE_URL, '/') . '/account') ?>">
+
+        <span class="aa-link-label">
+
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.7"
+                 stroke-linecap="round">
+
+                <circle cx="12" cy="8" r="4"/>
+
+                <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
+
+            </svg>
+
+            My Account
+
+        </span>
+
+        <svg class="aa-link-arrow"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.7">
+
+            <path d="m9 18 6-6-6-6"/>
+
+        </svg>
+
+    </a>
+
+<?php endif; ?>
+
             <?php endforeach; ?>
 
         </nav>

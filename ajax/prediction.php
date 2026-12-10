@@ -150,7 +150,20 @@ if (
             exit;
         }
         if (!in_array($report['payment_status'], ['pending', 'paid', 'free'], true)) throw new RuntimeException('Report unavailable');
+        $generateOnly = !$worker && ($x['action'] ?? '') === 'generate_only';
+        $delivery = $worker ? [] : aaReportDelivery($db, (int)$report['id']);
+        if (!$worker && !$generateOnly && !in_array($x['action'] ?? '', ['queue', 'status'], true) && aaReportRemaining($delivery) > 0) {
+            http_response_code(409);
+            echo json_encode(['success'=>false,'code'=>'DELIVERY_WAIT','retry_after'=>aaReportRemaining($delivery)]);
+            exit;
+        }
         if (!$worker && in_array($x['action'] ?? '', ['queue', 'status'], true)) {
+            if (($x['action'] ?? '') === 'queue' && !$delivery && isset($x['delivery_option'])) {
+                $option = aaReportTimeSelect($d, $x['delivery_option']);
+                $db->prepare('INSERT INTO customer_report_times (report_id, customer_id, astro_domain_id, option_key, delivery_seconds, selected_at, available_at) VALUES (?,?,?,?,?,UTC_TIMESTAMP(),?) ON DUPLICATE KEY UPDATE report_id=report_id')->execute([(int)$report['id'],(int)$report['customer_id'],(int)$d['id'],$option['id'],$option['seconds'],gmdate('Y-m-d H:i:s', time()+$option['seconds'])]);
+                $delivery = aaReportDelivery($db, (int)$report['id']);
+            }
+
             foreach (['ai_job_context', 'ai_retry_after', 'ai_error_status'] as $column) {
                 if (!array_key_exists($column, $report)) {
                     error_log('Report schema missing column: ' . $column);
@@ -174,17 +187,21 @@ if (
                 $db->prepare('UPDATE customer_astro_reports SET ai_job_context=COALESCE(ai_job_context,?) WHERE id=?')->execute([json_encode(['calculated_data' => $facts], JSON_THROW_ON_ERROR), $report['id']]);
             }
             if (count($done) === count($titles)) $db->prepare('UPDATE customer_astro_reports SET ai_job_context=NULL,ai_error_status=0,ai_retry_after=NULL WHERE id=?')->execute([$report['id']]);
-            echo json_encode(['success' => true, 'done' => $done, 'total' => count($titles), 'retry_after' => count($done) === count($titles) ? 0 : max(0, !empty($report['ai_retry_after']) ? strtotime($report['ai_retry_after'] . ' UTC') - time() : 0)]);
+            echo json_encode(['success' => true, 'done' => $done, 'total' => count($titles), 'delivery_remaining' => aaReportRemaining($delivery), 'delivery_seconds' => (int)($delivery['delivery_seconds'] ?? 0), 'retry_after' => count($done) === count($titles) ? 0 : max(0, !empty($report['ai_retry_after']) ? strtotime($report['ai_retry_after'] . ' UTC') - time() : 0)]);
             exit;
         }
         $unlocked = (int)$report['subscription_status'] === 1 && in_array($report['payment_status'], ['paid', 'free'], true);
         if (!$unlocked && $report['payment_status'] !== 'pending') throw new RuntimeException('Report unavailable');
-        $reply = static function (string $text) use ($unlocked, $db, $report, &$allowedTopics): void {
+        $reply = static function (string $text) use ($unlocked, $db, $report, &$allowedTopics, $generateOnly): void {
             $q = $db->prepare("SELECT topic_hash FROM customer_astro_report_topics WHERE report_id=? AND result IS NOT NULL AND result <> ''");
             $q->execute([$report['id']]);
             $saved = $q->fetchAll(PDO::FETCH_COLUMN);
             if (!array_diff(array_map(static fn($t) => hash('sha256', $t), $allowedTopics), $saved)) {
                 $db->prepare("UPDATE customer_astro_reports SET ai_error_status=0, ai_retry_after=NULL, ai_job_context=NULL WHERE id=?")->execute([$report['id']]);
+            }
+            if ($generateOnly) {
+                echo json_encode(['success' => true, 'generated' => true]);
+                return;
             }
             if (!$unlocked) {
                 // Stable masking across accounts and reloads; never transmit hidden words.

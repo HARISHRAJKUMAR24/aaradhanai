@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mobile = $_POST['mobile'] ?? '';
             $code = $_POST['country_code'] ?? '';
             if (!is_string($code) || !preg_match('/^[1-9][0-9]{0,2}$/D', $code)) throw new RuntimeException('Invalid country code');
-            if (!is_string($mobile) || !preg_match('/^[0-9]{4,14}$/D', trim($mobile)) || strlen($code . trim($mobile)) > 15 || ($code === '91' && !preg_match('/^[6-9][0-9]{9}$/D', trim($mobile)))) throw new RuntimeException('Invalid mobile');
+            if (!is_string($mobile) || !preg_match('/^[0-9]{4,11}$/D', trim($mobile)) || strlen($code . trim($mobile)) > 15 || ($code === '91' && !preg_match('/^[6-9][0-9]{9}$/D', trim($mobile)))) throw new RuntimeException('Invalid mobile');
             $hits = array_filter($_SESSION['ca_mobile_hits'] ?? [], static fn($t) => is_int($t) && $t > time() - 3600);
             if (count($hits) >= 5) throw new RuntimeException('Registration limit');
             $hits[] = time();
@@ -955,10 +955,10 @@ try {
             <h1><?= h($d['name']) ?></h1>
             <p class="description"><?= h(($d['description'] ?? '') ?: ($d['short_description'] ?? '')) ?></p>
             <div class="card"><?php if ($error): ?><p class="error" role="alert"><?= h($error) ?></p><?php endif; ?><h2>Begin your personal report</h2>
-                <form method="post"><input type="hidden" name="csrf" value="<?= h($_SESSION['astro_customer_csrf']) ?>"><input type="hidden" name="action" value="mobile"><label for="mobile">Enter your mobile number</label>
+               <form method="post" id="mobileLoginForm" class="utm_mobile_tracking"><input type="hidden" name="csrf" value="<?= h($_SESSION['astro_customer_csrf']) ?>"><input type="hidden" name="action" value="mobile"><label for="mobile">Enter your mobile number</label>
                     <div class="phone"><select id="country" aria-label="Country calling code">
                             <option value="91">India +91</option>
-                        </select><input id="code" name="country_code" type="hidden" value="91"><input id="mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" pattern="[0-9]{4,14}" maxlength="14" placeholder="Mobile number" required></div>
+                        </select><input id="code" name="country_code" type="hidden" value="91"><input id="mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" pattern="[0-9]{4,11}" maxlength="11" placeholder="Mobile number" required></div>
                     <button class="cta" type="submit">Continue to prediction &rarr;</button>
                 </form>
                 <div class="divider">OR CONTINUE WITH</div>
@@ -980,7 +980,7 @@ try {
             </div>
             <div class="suggest-grid">
                 <?php foreach ($suggestions as $item): ?>
-                    <a class="suggest-card" href="<?= h(rtrim(SITE_URL, '/') . '/start/' . rawurlencode($item['slug'])) ?>">
+                    <a class="suggest-card utm_tracking" href="<?= h(rtrim(SITE_URL, '/') . '/start/' . rawurlencode($item['slug'])) ?>">
                         <div class="suggest-art"><img loading="lazy" decoding="async" src="<?= h(!empty($item['main_image']) ? rtrim(ADMIN_URL, '/') . '/' . ltrim($item['main_image'], '/') : customerLogo()) ?>" alt=""></div>
                         <div class="suggest-copy">
                             <h3><?= h($item['name']) ?></h3>
@@ -998,9 +998,24 @@ try {
             google.accounts.id.initialize({
                 client_id: <?= json_encode(CUSTOMER_GOOGLE_CLIENT_ID) ?>,
                 nonce: <?= json_encode($_SESSION['ca_nonce']) ?>,
-                callback: r => {
+                callback: async r => {
+
+                    if (typeof window.utm_tracking === 'function') {
+
+                        await Promise.race([window.utm_tracking(
+                            'google_login_click',
+                            'Continue with Google', {
+                                section: 'customer_login',
+                                status: 'credential_received'
+                            }
+                        ), new Promise(resolve => setTimeout(resolve, 3000))]);
+
+                    }
+
+                    if (typeof window.aaUtmLoginPending === 'function') window.aaUtmLoginPending();
                     document.getElementById('credential').value = r.credential;
-                    document.getElementById('googleForm').submit()
+
+                    document.getElementById('googleForm').submit();
                 }
             });
             google.accounts.id.renderButton(document.getElementById('googleButton'), {

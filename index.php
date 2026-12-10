@@ -3,10 +3,11 @@ require_once __DIR__ . '/config/autoload.php';
 require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/functions.php';
 require_once __DIR__ . '/config/customer-auth.php';
+require_once __DIR__ . '/components/astro-domains.php';
 $customer = caUser($db);
 $siteName = trim((string) getSiteSetting('site_name', '')) ?: 'Astrology';
 $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 AND publish_status='published' ORDER BY id DESC")->fetchAll();
-
+astroDomainStyles(); 
 ?>
 <!doctype html>
 <html lang="en">
@@ -614,41 +615,40 @@ $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_dom
 
     <main class="wrap">
 
-        <!-- SERVICES -->
-        <section id="services">
-            <div class="section-heading">
-                <span class="eyebrow">YOUR ASTROLOGY JOURNEY</span>
-                <h2>Choose a prediction</h2>
-                <p>Choose a service and enter your birth details. No password or OTP required.</p>
-            </div>
+<section class="aa-astro-section" id="services">
 
-            <div class="service-grid">
-                <?php foreach ($rows as $row): ?>
-                    <a class="panel service" href="<?= h(rtrim(SITE_URL, '/') . ($customer ? '/plan/' : '/start/') . rawurlencode($row['slug'])) ?>">
-                        <div class="service-image">
-                            <?php if (!empty($row['main_image'])): ?>
-                                <img
-                                    src="<?= h(ADMIN_URL . '/' . ltrim($row['main_image'], '/')) ?>"
-                                    alt="<?= h($row['name']) ?>"
-                                    loading="lazy"
-                                    decoding="async">
-                            <?php else: ?>
-                                <span class="service-icon" aria-hidden="true">✧</span>
-                            <?php endif; ?>
-                        </div>
-                        <div class="service-content">
-                            <h2><?= h($row['name']) ?></h2>
-                            <p><?= h($row['short_description'] ?? '') ?></p>
-                            <span class="service-link">Explore prediction →</span>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
+    <div class="container mx-auto max-w-7xl px-4 md:px-10">
 
-                <?php if (!$rows): ?>
-                    <p class="service-empty">No services available yet.</p>
-                <?php endif; ?>
-            </div>
-        </section>
+        <div class="aa-astro-section-heading">
+
+            <h2>Explore Our Predictions</h2>
+
+            <p>
+                Discover personalized insights through
+                traditional Vedic astrology.
+            </p>
+
+        </div>
+
+        <div class="aa-astro-grid">
+
+            <?php
+
+            $domains = getAstroDomains();
+
+            foreach ($domains as $domain) {
+
+                echo getAstroDomainHtml($domain);
+
+            }
+
+            ?>
+
+        </div>
+
+    </div>
+
+</section>
     </main>
 
     <?php require __DIR__ . '/includes/footer.php'; ?>

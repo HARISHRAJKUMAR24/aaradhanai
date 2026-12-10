@@ -3,6 +3,7 @@
 require_once __DIR__ . '/config/autoload.php';
 require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/report-payment.php';
+require_once __DIR__ . '/./config/customer-duration.php';
 
 header('Cache-Control: no-store, private');
 
@@ -116,6 +117,26 @@ if (!$reportMode && !$editMode && !$freshLogin) {
     }
 }
 
+$customerDuration = customerPlanDuration(
+    $d,
+    $currentReport ?? null
+);
+
+$deliveryOptions = aaReportTimeOptions($d);
+$rawDelivery = json_decode($d['report_time_config'] ?? '[]', true);
+foreach ($deliveryOptions as &$option) {
+    foreach (is_array($rawDelivery) ? $rawDelivery : [] as $raw) {
+        if (!is_array($raw)) continue;
+        $key = ($raw['type'] ?? '') === 'instant' ? 'instant' : 'delay_' . ($raw['value'] ?? '') . '_' . ($raw['unit'] ?? '');
+        if (($option['id'] ?? '') !== $key) continue;
+        $option['text'] = is_string($raw['text'] ?? null) ? $raw['text'] : '';
+        $option['is_default'] = ($raw['is_default'] ?? false) === true;
+        break;
+    }
+}
+unset($option);
+$reportLanguage = $currentReport['language_code'] ?? 'en';
+
 $config = [
 
     'general' => [
@@ -178,7 +199,7 @@ $config = [
 
     <!-- Form Builder Design -->
     <link rel="stylesheet"
-        href="<?= h(SITE_URL) ?>/assets/css/horoscope-wizard.css?v=3">
+        href="<?= h(SITE_URL) ?>/assets/css/horoscope-wizard.css?v=11">
 
     <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
     <?php websiteThemeStyles(); ?>
@@ -360,7 +381,7 @@ $config = [
             }
         }
     </style>
-    <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/prediction-refine.css?v=18">
+    <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/prediction-refine.css?v=11">
     <style>
         .aa-plan .aa-language-toolbar {
             display: flex;
@@ -498,7 +519,26 @@ $config = [
             }
         }
     </style>
-<link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/checkout-offers.css?v=reportlang3">
+    <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/checkout-offers.css?v=delivery1">
+<style>
+.aa-pref-dialog, #aaDeliveryDialog { width:min(480px,calc(100% - 28px)); padding:clamp(18px,5vw,30px); box-sizing:border-box; border:1px solid var(--aa-border); border-radius:24px; background:var(--aa-surface); color:var(--aa-paragraph); font-family:var(--aa-paragraph-font); box-shadow:0 24px 80px #0004; max-height:85dvh; overflow:auto; }
+.aa-pref-dialog h2 { color:var(--aa-heading); font-family:var(--aa-heading-font); font-size:clamp(21px,5vw,27px); }
+.aa-pref-dialog p { color:var(--aa-paragraph); font-size:14px; }
+.aa-pref-dialog .aa-language-options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:20px 0; }
+.aa-pref-dialog .aa-language-options button { min-height:64px; padding:12px; cursor:pointer; background:var(--aa-background); color:var(--aa-paragraph); border:1px solid var(--aa-border); }
+.aa-pref-dialog .aa-language-options .is-selected { background:var(--aa-surface); color:var(--aa-primary); border:2px solid var(--aa-primary); font-weight:700; }
+.aa-pref-dialog .is-selected::after { content:' ✓'; }
+.aa-pref-dialog .aa-pref-submit { margin-top:12px; min-height:52px; background:var(--aa-button-bg); color:var(--aa-button-text); border:1px solid var(--aa-button-border); }
+.aa-pref-dialog button:focus-visible { outline:2px solid var(--aa-secondary); outline-offset:3px; }
+#aaDeliveryDialog .aa-delivery-cancel { display:block; margin:12px auto 0; background:none; border:0; color:var(--aa-paragraph); font:inherit; cursor:pointer; min-height:44px; }
+.aa-pref-dialog input { background:var(--aa-background); color:var(--aa-paragraph); }
+</style>
+    <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/prediction-popups.css?v=11">
+<style>
+#ld #aaWaitNote, #ld #aaSelectedTimeNote { color: #fff !important; opacity: 1; line-height: 1.75; overflow-wrap: anywhere; }
+#ld #aaSelectedTimeNote { margin: 12px auto; max-width: 550px; font-size: 15px; white-space: pre-line; }
+#aaDeliveryDialog .aa-delivery-description { display:block; font-size:12px; line-height:1.5; margin-top:5px; white-space:pre-line; }
+</style>
 </head>
 
 <body>
@@ -553,7 +593,7 @@ $config = [
                     <h2>Enter your birth details</h2>
                     <p id="domainDesc" hidden></p>
                     <div class="grid" id="dynamicFields"></div><datalist id="cl"></datalist><label>Report language<select id="lang"></select></label>
-                    <div class="row"><button class="btn" id="generate" type="submit">Generate Prediction</button></div>
+                    <div class="row"><button class="btn utm_tracking" id="generate" type="submit">Generate Prediction</button></div>
                     <div class="err" id="err" role="alert"></div>
                 </form>
             </section>
@@ -562,7 +602,7 @@ $config = [
         <section id="payPreview" hidden style="position:relative;padding:24px;border:1px solid var(--aa-border);border-radius:20px;margin:24px 0;background:var(--aa-surface)">
             <h2>Unlock your personal report</h2>
             <p>Your birth chart and limited interpretations are available below. Pay to read the complete report.</p>
-            <div class="aa-pay-dock"><button type="button" class="btn" id="payUnlock">Pay &amp; Unlock</button>
+            <div class="aa-pay-dock"><button type="button" class="btn utm_tracking" id="payUnlock">Pay &amp; Unlock</button>
                 <p id="payStatus" role="status"></p>
             </div>
         </section>
@@ -616,7 +656,7 @@ $config = [
                     <div class="bg" id="bh"></div>
                 </section>
             </div>
-            <div class="noprint panel" id="ld" style="display:<?= $reportMode ? 'block' : 'none' ?>;text-align:center">
+            <div class="noprint panel" id="ld" style="display:none;text-align:center">
                 <div class="aa-loader-brand"><?= h(getSiteSetting('site_name', 'AARADHANAI')) ?></div>
                 <div class="aa-logo-progress"><svg viewBox="0 0 160 160" aria-hidden="true">
                         <circle cx="80" cy="80" r="74" class="aa-ring-track" />
@@ -629,6 +669,7 @@ $config = [
                 </div>
                 <div class="note" style="display:flex;justify-content:space-between"><span id="ln">0 / 0</span><span id="le"></span><span id="lp">0%</span></div>
                 <div id="aaLoadingTopics" aria-live="polite"></div>
+                <p id="aaSelectedTimeNote" hidden></p>
                 <p class="aa-wait-note" id="aaWaitNote"></p>
                 <button type="button" id="aaLeaveReport" hidden>Leave page / பின்னர் பார்க்கவும்</button>
 
@@ -638,12 +679,16 @@ $config = [
             <p class="report-disclaimer">Traditional astrological interpretation · Approximate calculations · Not a guarantee of future events.</p>
         </section>
     </main>
+    <?php customerPlanTerms(
+        $customerDuration,
+        $reportLanguage
+    ); ?>
     <?php require __DIR__ . '/includes/footer.php'; ?>
 
     <script id="astroConfig" type="application/json">
-        <?= json_encode(['config' => $config, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
+        <?= json_encode(['config' => $config, 'deliveryOptions' => $deliveryOptions, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
     </script>
-    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=reportlang3" defer></script>
+    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=delivery-loader4" defer></script>
 </body>
 
 </html>

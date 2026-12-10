@@ -249,7 +249,7 @@ async function fetchLocations(query, signal) {
     if ([...query].length < 2) return [];
     const lang = locationLanguage(), key = lang + ':' + query.toLocaleLowerCase();
     const cached = locationCache.get(key);
-    if (cached && Date.now() - cached.time < 600000) return cached.results;
+    if (cached && Date.now() - cached.time < 3600000) return cached.results;
     const deadline = Date.now() + 6500;
     async function request(base, params) {
         if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
@@ -258,7 +258,7 @@ async function fetchLocations(query, signal) {
         const controller = new AbortController();
         const cancel = () => controller.abort();
         signal.addEventListener('abort', cancel, { once: true });
-        const timeout = setTimeout(cancel, Math.min(remaining, base.includes('photon.komoot.io') ? 2500 : 2200));
+        const timeout = setTimeout(cancel, Math.min(remaining, base.includes('photon.komoot.io') ? 1800 : 2200));
         try {
             const r = await fetch(base + '?' + new URLSearchParams(params), { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
             if (!r.ok) throw Error('Location service unavailable');
@@ -356,7 +356,7 @@ function attachLocationAutocomplete(inputEl, onSelect) {
         version++; clearTimeout(timer); reqController?.abort();
         const [lon, lat] = feature.geometry.coordinates;
         const details = getLocationDetails(feature.properties);
-        const label = details.display || details.city || inputEl.value.trim();
+        const label = details.city || inputEl.value.trim();
         const coords = {
             name: label,
             city: details.city,
@@ -424,11 +424,12 @@ function attachLocationAutocomplete(inputEl, onSelect) {
                     row.setAttribute('role', 'option');
 
                     const info = document.createElement('div');
+
                     const title = document.createElement('strong');
+
                     title.textContent = details.city || p.name || 'Unknown';
-                    const sub = document.createElement('small');
-                    sub.textContent = details.display;
-                    info.append(title, sub);
+
+                    info.appendChild(title);
 
                     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                     icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('class', 'loc-pin'); icon.setAttribute('aria-hidden', 'true');
@@ -467,7 +468,7 @@ function attachLocationAutocomplete(inputEl, onSelect) {
                     closeDropdown();
                 }
             }
-        }, locationCache.has(locationLanguage() + ':' + q.normalize('NFC').toLocaleLowerCase()) ? 0 : 150);
+        }, locationCache.has(locationLanguage() + ':' + q.normalize('NFC').toLocaleLowerCase()) ? 0 : 80);
     };
     inputEl.addEventListener('compositionstart', () => { composing = true; version++; clearTimeout(timer); reqController?.abort(); onSelect(null); closeDropdown(); });
     inputEl.addEventListener('compositionend', () => { composing = false; handleInput(); });
@@ -749,6 +750,7 @@ function aaVisualProgress(base, ceiling) {
     aaVisualTimer = setInterval(() => { if ($('ld').style.display === 'none') { clearInterval(aaVisualTimer); return; } visual = Math.min(ceiling, visual + Math.max(.12, (ceiling - visual) * .10)); paint(); }, 180);
 }
 function aaLoaderUpdate(topics, completed, active, language, saved = null) {
+    $('aaSelectedTimeNote').hidden = true;
     const labels = ({ ta: ['உங்கள் அறிக்கை தயாராகிறது', 'காத்திருக்கிறது', 'தயாராகிறது', 'முடிந்தது', 'பகுதிகள் முடிந்தன'], ml: ['നിങ്ങളുടെ റിപ്പോർട്ട് തയ്യാറാക്കുന്നു', 'കാത്തിരിക്കുന്നു', 'തയ്യാറാക്കുന്നു', 'പൂർത്തിയായി', 'ഭാഗങ്ങൾ പൂർത്തിയായി'] })[String(language).toLowerCase().split('-')[0]] || ['Preparing your report', 'Waiting', 'Processing', 'Completed', 'Topics completed'];
     const percent = topics.length ? Math.round(completed / topics.length * 100) : 0;
     $('lt').textContent = labels[0];
@@ -773,6 +775,78 @@ function aaLoaderUpdate(topics, completed, active, language, saved = null) {
     });
 }
 
+
+// Delivery selection opens after valid Generate submission.
+const aaDeliveryLabels = {
+    en: ['Report delivery time', 'Instant Report', 'Preparing your report', 'Time remaining', 'Waiting for report completion', 'You may return later. Delivery progress is time-based.', 'Leave and return later'],
+    ta: ['அறிக்கை பெறும் நேரம்', 'உடனடி அறிக்கை', 'உங்கள் அறிக்கை தயாராகிறது', 'மீதமுள்ள நேரம்', 'அறிக்கை முடிவடைய காத்திருக்கிறது', 'பின்னர் மீண்டும் பார்க்கலாம். இது நேர அடிப்படையிலான முன்னேற்றம்.', 'பின்னர் பார்க்கவும்'],
+    ml: ['റിപ്പോർട്ട് ലഭിക്കുന്ന സമയം', 'തൽക്ഷണ റിപ്പോർട്ട്', 'നിങ്ങളുടെ റിപ്പോർട്ട് തയ്യാറാക്കുന്നു', 'ശേഷിക്കുന്ന സമയം', 'റിപ്പോർട്ട് പൂർത്തിയാകാൻ കാത്തിരിക്കുന്നു', 'പിന്നീട് മടങ്ങിവരാം.', 'പിന്നീട് കാണുക'],
+    hi: ['रिपोर्ट प्राप्त करने का समय', 'तत्काल रिपोर्ट', 'आपकी रिपोर्ट तैयार हो रही है', 'शेष समय', 'रिपोर्ट पूरी होने की प्रतीक्षा', 'आप बाद में लौट सकते हैं।', 'बाद में लौटें'],
+    te: ['నివేదిక అందే సమయం', 'తక్షణ నివేదిక', 'మీ నివేదిక సిద్ధమవుతోంది', 'మిగిలిన సమయం', 'నివేదిక పూర్తయ్యే వరకు వేచి ఉండండి', 'తర్వాత తిరిగి రావచ్చు.', 'తర్వాత తిరిగి రండి'],
+    gu: ['રિપોર્ટ મળવાનો સમય', 'તાત્કાલિક રિપોર્ટ', 'તમારો રિપોર્ટ તૈયાર થઈ રહ્યો છે', 'બાકી સમય', 'રિપોર્ટ પૂર્ણ થવાની રાહ', 'તમે પછી પાછા આવી શકો છો.', 'પછી પાછા આવો'],
+    ur: ['رپورٹ ملنے کا وقت', 'فوری رپورٹ', 'آپ کی رپورٹ تیار ہو رہی ہے', 'باقی وقت', 'رپورٹ مکمل ہونے کا انتظار', 'آپ بعد میں واپس آ سکتے ہیں۔', 'بعد میں واپس آئیں']
+};
+function aaDeliveryText(lang) { return aaDeliveryLabels[lang] || aaDeliveryLabels.en; }
+function aaDeliveryDuration(seconds, lang) {
+    const unit = seconds % 86400 === 0 ? 'day' : seconds % 3600 === 0 ? 'hour' : 'minute';
+    const value = seconds / ({ day: 86400, hour: 3600, minute: 60 }[unit]);
+    try { return new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'long' }).format(value); } catch (_) { return value + ' ' + unit; }
+}
+let aaSelectedDelivery = '';
+let aaDeliveryDialogPending = false;
+const aaDeliveryPopupLabels = {
+    en: ['Choose your preferred delivery time.', 'Continue', 'Cancel', 'No delivery options are configured.'],
+    ta: ['விருப்பமான அறிக்கை பெறும் நேரத்தைத் தேர்வு செய்யவும்.', 'தொடரவும்', 'ரத்து செய்', 'அறிக்கை பெறும் நேரம் அமைக்கப்படவில்லை.'],
+    ml: ['നിങ്ങൾക്ക് അനുയോജ്യമായ സമയം തിരഞ്ഞെടുക്കുക.', 'തുടരുക', 'റദ്ദാക്കുക', 'സമയം ക്രമീകരിച്ചിട്ടില്ല.'],
+    hi: ['अपना पसंदीदा समय चुनें।', 'जारी रखें', 'रद्द करें', 'समय विकल्प उपलब्ध नहीं हैं।'],
+    te: ['మీకు కావలసిన సమయాన్ని ఎంచుకోండి.', 'కొనసాగించండి', 'రద్దు చేయండి', 'సమయ ఎంపికలు అందుబాటులో లేవు.'],
+    gu: ['તમારો પસંદગીનો સમય પસંદ કરો.', 'ચાલુ રાખો', 'રદ કરો', 'સમય વિકલ્પો ઉપલબ્ધ નથી.'],
+    ur: ['اپنا پسندیدہ وقت منتخب کریں۔', 'جاری رکھیں', 'منسوخ کریں', 'وقت کے اختیارات دستیاب نہیں ہیں۔']
+};
+function aaChooseDelivery() {
+    const lang = $('lang').value || 'en', labels = aaDeliveryText(lang), copy = aaDeliveryPopupLabels[lang] || aaDeliveryPopupLabels.en;
+    const options = boot.deliveryOptions || [];
+    if (!options.length) throw Error(copy[3]);
+    const dialog = document.createElement('dialog');
+    dialog.id = 'aaDeliveryDialog'; dialog.className = 'aa-pref-dialog'; dialog.lang = lang; dialog.dir = lang === 'ur' ? 'rtl' : 'ltr';
+    dialog.setAttribute('aria-labelledby', 'aaDeliveryHeading');
+    dialog.innerHTML = '<form><h2 id="aaDeliveryHeading"></h2><p></p><div class="aa-language-options" role="group"></div><button class="aa-pref-submit" type="submit" disabled></button><button class="aa-delivery-cancel" type="button"></button></form>';
+    dialog.querySelector('h2').textContent = labels[0]; dialog.querySelector('p').textContent = copy[0];
+    const list = dialog.querySelector('.aa-language-options'), next = dialog.querySelector('[type=submit]'), cancel = dialog.querySelector('.aa-delivery-cancel');
+    next.textContent = copy[1]; cancel.textContent = copy[2]; list.setAttribute('aria-label', labels[0]);
+    let chosen = '';
+    const defaultOption = options.find(o => o.is_default === true) || options.find(o => Number(o.seconds) === 0) || options[0];
+    for (const option of options) {
+        const button = document.createElement('button'); button.type = 'button'; button.textContent = option.seconds ? aaDeliveryDuration(option.seconds, lang) : labels[1]; button.setAttribute('aria-pressed', 'false');
+        button.onclick = () => { chosen = option.id; next.disabled = false; for (const el of list.children) { el.classList.toggle('is-selected', el === button); el.setAttribute('aria-pressed', String(el === button)); } };
+        if (option.text) { const desc = document.createElement('small'); desc.className = 'aa-delivery-description'; desc.textContent = option.text; button.append(desc); }
+        list.append(button);
+        if (option === defaultOption) button.click();
+    }
+    return new Promise((resolve, reject) => {
+        dialog.addEventListener('close', () => { const result = dialog.returnValue === 'confirm' ? chosen : ''; dialog.remove(); resolve(result); }, { once: true });
+        dialog.querySelector('form').onsubmit = e => { e.preventDefault(); if (chosen) dialog.close('confirm'); };
+        cancel.onclick = () => dialog.close('cancel');
+        document.body.append(dialog); try { dialog.showModal(); } catch (err) { dialog.remove(); reject(err); }
+    });
+}
+async function aaDeliveryWait(status, job, signal, lang) {
+    const total = Number(status.delivery_seconds) || 0; if (!total) return status;
+    const labels = aaDeliveryText(lang); clearInterval(aaVisualTimer);
+    $('aaLoadingTopics').replaceChildren(); $('aaLeaveReport').hidden = false; $('aaLeaveReport').textContent = labels[6]; $('aaWaitNote').textContent = labels[5]; $('lt').textContent = labels[2]; $('le').textContent = labels[3];
+    const selected = (boot.deliveryOptions || []).find(o => Number(o.seconds) === total);
+    const duration = aaDeliveryDuration(total, lang);
+    const messages = { ta: `உங்கள் விருப்பப்படி, நீங்கள் தேர்வு செய்த ${duration} அறிக்கை தயாரிக்கப்பட்டு வருகிறது.`, ml: `നിങ്ങൾ തിരഞ്ഞെടുത്ത ${duration} സമയക്രമം അനുസരിച്ച് റിപ്പോർട്ട് തയ്യാറാക്കുന്നു.`, hi: `आपके चुने हुए ${duration} के अनुसार रिपोर्ट तैयार हो रही है।`, te: `మీరు ఎంచుకున్న ${duration} ప్రకారం నివేదిక సిద్ధమవుతోంది.`, gu: `તમે પસંદ કરેલા ${duration} મુજબ રિપોર્ટ તૈયાર થઈ રહ્યો છે.`, ur: `آپ کے منتخب کردہ ${duration} کے مطابق رپورٹ تیار ہو رہی ہے۔` };
+    const note = $('aaSelectedTimeNote');
+    note.textContent = (messages[lang] || `Your report is being prepared according to your selected delivery time: ${duration}.`) + (selected?.text ? '\n' + selected.text : '');
+    note.hidden = false;
+    let deadline = performance.now() + Number(status.delivery_remaining) * 1000;
+    const paint = () => { const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000)); const percent = Math.min(status.done.length < status.total ? 99 : 100, Math.max(0, Math.floor((1 - left / total) * 100))); $('lc').textContent = left ? aaDeliveryDuration(total, lang) : labels[4]; const parts = [Math.floor(left / 60) % 60, left % 60]; if (left >= 3600) parts.unshift(Math.floor(left / 3600)); $('ln').textContent = parts.map(n => String(n).padStart(2, '0')).join(':'); $('lp').textContent = percent + '%'; $('lb').style.width = percent + '%'; $('lb').parentElement.setAttribute('aria-valuenow', String(percent)); $('aaProgressRing').style.strokeDashoffset = String(100 - percent); };
+    paint(); const timer = setInterval(paint, 250);
+    try { while (!signal.aborted && (status.delivery_remaining > 0 || status.done.length < status.total)) { await new Promise(r => setTimeout(r, status.delivery_remaining > 0 ? 1000 : 3000)); if (signal.aborted) throw new DOMException('Aborted', 'AbortError'); status = await job('status'); deadline = performance.now() + Number(status.delivery_remaining) * 1000; paint(); } return status; } finally { clearInterval(timer); }
+}
+
+function aaReadyNavigation() { try { return boot.reportMode && sessionStorage.getItem('aa-ready:' + boot.draftScope) === String(boot.reportId); } catch (_) { return false; } }
 async function runAll() {
     const { R, A, name, gender, ds } = LAST;
     const S = sections();
@@ -785,7 +859,7 @@ async function runAll() {
     $('resumeReport').hidden = true;
     let complete = false;
     $('preds').style.display = 'block';
-    $('ld').style.display = 'block';
+    $('ld').style.display = aaReadyNavigation() ? 'none' : 'block';
     $('aaLeaveReport').hidden = true;
     aaLoaderUpdate(S, 0, 0, languageCodeSnapshot);
     const active = ds.find(d => A.now >= d.st && A.now < d.en);
@@ -794,11 +868,45 @@ async function runAll() {
     const facts = approximateRun ? 'Exact birth chart unavailable. Do not infer chart positions.' : 'Saturn house from natal Moon: ' + saturnHouse + '; Sade Sati active: ' + [12, 1, 2].includes(saturnHouse) + '\n' + A.ctx + '\nDetected rules: ' + JSON.stringify(A.y) + '\nCurrent date (IST): ' + fd(A.now) + '\nCurrent Saturn sign: ' + RAE[Math.floor(sidLon('Saturn', A.now) / 30)] + '\nCurrent dasha: ' + (active ? PT[active.L] + ' ' + fd(active.st) + ' to ' + fd(active.en) : 'Unavailable') + '\nCurrent bhukti: ' + (bh ? PT[bh.L] + ' ' + fd(bh.st) + ' to ' + fd(bh.en) : 'Unavailable') + '\nOnly Saturn transit is calculated; other transit dates are unavailable.';
     try {
         const job = async action => {
-            const r = await fetch(boot.endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: sig, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, csrf: boot.csrf, report_id: paidReportId || pendingOrder?.id, context: { calculated_data: facts } }) });
+            const r = await fetch(boot.endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: sig, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, csrf: boot.csrf, report_id: paidReportId || pendingOrder?.id, context: { calculated_data: facts }, ...(!boot.reportMode && action === "queue" && aaSelectedDelivery ? { delivery_option: aaSelectedDelivery } : {}) }) });
             const j = await r.json(); if (!r.ok || !j.success) throw Error(j.code === 'REPORT_SCHEMA' ? 'Report setup incomplete. Contact support.' : 'Report service unavailable. Please try again.' + (j.error_id ? ' Reference: ' + j.error_id : '')); return j;
         };
         let status = await job('queue');
-        if (!boot.reportMode) { aaClearDraft(); location.replace(aaReportUrl(paidReportId || pendingOrder?.id)); return; }
+        if (aaReadyNavigation() && (status.delivery_remaining > 0 || status.done.length < status.total)) $('ld').style.display = 'block';
+        if (status.delivery_seconds > 0 && (status.delivery_remaining > 0 || status.done.length < status.total)) {
+            $('payPreview').hidden = true;
+            // Generate immediately, sequentially, without receiving prediction text.
+            const generate = async () => {
+                for (const [title] of S) {
+                    while (!sig.aborted) {
+                        const current = await job('status');
+                        if (current.done.includes(title)) break;
+                        if (current.retry_after > 0) {
+                            await new Promise(r => setTimeout(r, Math.min(15, current.retry_after) * 1000));
+                            continue;
+                        }
+                        const response = await fetch(boot.endpoint, {
+                            method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: sig,
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'generate_only', csrf: boot.csrf, report_id: paidReportId || pendingOrder?.id, context: { selected_topic: title, calculated_data: facts } })
+                        });
+                        const result = await response.json();
+                        if (response.ok && result.generated) break;
+                        if ([401, 403, 422].includes(response.status)) throw Error('Report generation unavailable.');
+                        await new Promise(r => setTimeout(r, Math.max(3, Math.min(30, Number(result.retry_after) || 5)) * 1000));
+                    }
+                }
+            };
+            // Cron remains the fallback if the browser closes or a request fails.
+            generate().catch(e => { if (!sig.aborted) console.warn('Background report generation deferred.'); });
+            status = await aaDeliveryWait(status, job, sig, languageCodeSnapshot);
+        }
+        if (!boot.reportMode) {
+            if (status.delivery_seconds > 0 && status.done.length === status.total) {
+                try { sessionStorage.setItem('aa-ready:' + boot.draftScope, String(paidReportId || pendingOrder?.id)); } catch (_) { }
+            }
+            aaClearDraft(); location.replace(aaReportUrl(paidReportId || pendingOrder?.id)); return;
+        }
         $('payPreview').hidden = true;
         if (status.retry_after > 0) { showReportPending(languageCodeSnapshot, status.retry_after); return; }
         restoringReport = false;
@@ -846,6 +954,7 @@ async function runAll() {
     } catch (e) { if (!sig.aborted) { $('payPreview').hidden = true; aaErrorPopup(e.message); } } finally {
         if (ab === controller) {
             clearInterval(aaVisualTimer);
+            if (boot.reportMode) { try { sessionStorage.removeItem('aa-ready:' + boot.draftScope); } catch (_) { } }
             restoringReport = false;
             $('ld').style.display = 'none';
             $('printReport').hidden = !complete || !paidReportId;
@@ -940,9 +1049,9 @@ async function unlockReport() {
 }
 function aaCheckoutDialog(q, cancelOnly = false) {
     return new Promise(resolve => {
-        const d = document.createElement('dialog'); d.className = 'aa-checkout-dialog';
+        const d = document.createElement('dialog'); d.className = 'aa-checkout-dialog'; d.setAttribute('aria-label', 'Payment options');
         const node = (tag, text, parent = d) => { const e = document.createElement(tag); e.textContent = text; parent.append(e); return e; };
-        const button = (text, fn, parent = d) => { const e = node('button', text, parent); e.type = 'button'; e.onclick = fn; return e; };
+        const button = (text, fn, parent = d) => { const e = node('button', text, parent); e.type = 'button'; e.className = 'utm_tracking'; e.dataset.utmAction = ({'Apply':'coupon_apply_click','Remove':'coupon_remove_click','Back':'payment_back_click','Cancel payment':'payment_cancel_click','Continue payment':'payment_resume_click','Ignore coupon & continue':'coupon_ignore_click'})[text] || 'payment_click'; e.onclick = fn; return e; };
         let selected = q?.offers?.filter(o => o.auto).sort((a, b) => b.discount - a.discount)[0] || null;
         const finish = v => { d.close(); d.remove(); resolve(v); };
         const confirmCancel = () => { d.replaceChildren(); node('h2', 'Cancel payment?'); node('p', 'Your report remains saved.'); button('Continue payment', () => cancelOnly ? finish(true) : draw()); button('Cancel payment', () => finish(null)); };
@@ -1005,6 +1114,13 @@ $('f').onsubmit = async e => {
             latitude: selectedCoords.lat,
             longitude: selectedCoords.lon
         };
+        if (!e.restore && !boot.reportMode) {
+            if (aaDeliveryDialogPending) return;
+            aaDeliveryDialogPending = true;
+            try { aaSelectedDelivery = await aaChooseDelivery(); }
+            finally { aaDeliveryDialogPending = false; }
+            if (!aaSelectedDelivery) return;
+        }
         approximateRun = String(time).startsWith('approximate:');
         submitted.birth_time_mode = approximateRun ? 'approximate' : 'exact';
         const snapshot = JSON.stringify([submitted, $('lang').value]);
@@ -1032,7 +1148,7 @@ $('f').onsubmit = async e => {
 
 try {
     const saved = boot.config;
-    if (saved) loadConfig(saved);
+    if (saved) { loadConfig(saved); }
     else $('configStatus').textContent = 'No saved domain found.';
 } catch (e) {
     aaErrorPopup(e.message);
@@ -1084,7 +1200,7 @@ async function restoreSavedReport() {
     finally { if (!restoringReport) button.disabled = false; }
 }
 $('aaLeaveReport').onclick = () => { location.href = boot.homeUrl; };
-if (boot.reportMode) { $('report').style.display = 'block'; $('ld').style.display = 'block'; restoreSavedReport(); } else if (config) { aaInitPreferences(); }
+if (boot.reportMode) { $('report').style.display = 'block'; $('ld').style.display = aaReadyNavigation() ? 'none' : 'block'; restoreSavedReport(); } else if (config) { aaInitPreferences(); }
 
 /* ===== Remembered DOB + language (stored server-side per customer, domain and trusted browser) ===== */
 async function aaPreference(data) {
@@ -1168,7 +1284,7 @@ function aaDobPopup() {
 function aaLanguagePopup() {
     if (!aaDobInput()?.value && aaDobInput()) { aaDobPopup(); return; }
     let dialog = $('aaLanguageDialog'); if (!dialog) { dialog = document.createElement('dialog'); dialog.id = 'aaLanguageDialog'; dialog.className = 'aa-pref-dialog'; dialog.setAttribute('aria-label', 'Report language'); dialog.innerHTML = '<form><h2>Report language</h2><p>Choose your preferred language.</p><div class="aa-language-options"></div><p role="alert" class="aa-pref-error"></p><button class="aa-pref-submit" type="submit">Continue</button></form>'; document.body.append(dialog); dialog.addEventListener('cancel', e => { if (!$('lang').value) e.preventDefault(); }); }
-    let chosen = $('lang').value; const list = dialog.querySelector('.aa-language-options'), error = dialog.querySelector('[role=alert]'); list.replaceChildren(); error.textContent = '';
+    let chosen = $('lang').value || [...$('lang').options].find(o => o.value.toLowerCase() === 'ta')?.value || $('lang').options[0]?.value || ''; const list = dialog.querySelector('.aa-language-options'), error = dialog.querySelector('[role=alert]'); list.replaceChildren(); error.textContent = '';
     for (const option of $('lang').options) { const b = document.createElement('button'); b.type = 'button'; b.textContent = option.textContent; b.classList.toggle('is-selected', option.value === chosen); b.setAttribute('aria-pressed', String(option.value === chosen)); b.onclick = () => { chosen = option.value; for (const el of list.children) { el.classList.toggle('is-selected', el === b); el.setAttribute('aria-pressed', String(el === b)); } }; list.append(b); }
     dialog.querySelector('form').onsubmit = async e => {
         e.preventDefault(); if (!chosen) { error.textContent = 'Choose a report language.'; return; }
