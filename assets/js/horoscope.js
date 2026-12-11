@@ -1,4 +1,8 @@
 const boot = JSON.parse(document.getElementById("astroConfig").textContent);
+if (boot.reportMode && boot.expiryTimestamp) {
+    const checkExpiry = () => { if (Date.now() >= Number(boot.expiryTimestamp)*1000) { document.querySelector('main')?.replaceChildren(); location.reload(); } };
+    setInterval(checkExpiry, 1000); document.addEventListener('visibilitychange', checkExpiry);
+}
 
 function renderPrediction(root, value) {
     root.replaceChildren();
@@ -750,7 +754,9 @@ function aaVisualProgress(base, ceiling) {
     aaVisualTimer = setInterval(() => { if ($('ld').style.display === 'none') { clearInterval(aaVisualTimer); return; } visual = Math.min(ceiling, visual + Math.max(.12, (ceiling - visual) * .10)); paint(); }, 180);
 }
 function aaLoaderUpdate(topics, completed, active, language, saved = null) {
-    $('aaSelectedTimeNote').hidden = true;
+    const instantOption = (boot.deliveryOptions || []).find(o => o.id === 'instant') || (boot.deliveryOptions || []).find(o => Number(o.seconds) === 0);
+    $('aaSelectedTimeNote').hidden = false;
+    $('aaSelectedTimeNote').textContent = String(instantOption?.text || '').trim() || aaDeliveryText(language)[1];
     const labels = ({ ta: ['உங்கள் அறிக்கை தயாராகிறது', 'காத்திருக்கிறது', 'தயாராகிறது', 'முடிந்தது', 'பகுதிகள் முடிந்தன'], ml: ['നിങ്ങളുടെ റിപ്പോർട്ട് തയ്യാറാക്കുന്നു', 'കാത്തിരിക്കുന്നു', 'തയ്യാറാക്കുന്നു', 'പൂർത്തിയായി', 'ഭാഗങ്ങൾ പൂർത്തിയായി'] })[String(language).toLowerCase().split('-')[0]] || ['Preparing your report', 'Waiting', 'Processing', 'Completed', 'Topics completed'];
     const percent = topics.length ? Math.round(completed / topics.length * 100) : 0;
     $('lt').textContent = labels[0];
@@ -819,6 +825,7 @@ function aaChooseDelivery() {
     for (const option of options) {
         const button = document.createElement('button'); button.type = 'button'; button.textContent = option.seconds ? aaDeliveryDuration(option.seconds, lang) : labels[1]; button.setAttribute('aria-pressed', 'false');
         button.onclick = () => { chosen = option.id; next.disabled = false; for (const el of list.children) { el.classList.toggle('is-selected', el === button); el.setAttribute('aria-pressed', String(el === button)); } };
+        if (option.is_default === true) { const tag = document.createElement('small'); tag.className = 'aa-delivery-description'; tag.textContent = ({ta:'இயல்புநிலை',ml:'ഡിഫോൾട്ട്'})[lang] || 'Default'; tag.style.fontWeight = '700'; button.append(tag); }
         if (option.text) { const desc = document.createElement('small'); desc.className = 'aa-delivery-description'; desc.textContent = option.text; button.append(desc); }
         list.append(button);
         if (option === defaultOption) button.click();
@@ -834,7 +841,7 @@ async function aaDeliveryWait(status, job, signal, lang) {
     const total = Number(status.delivery_seconds) || 0; if (!total) return status;
     const labels = aaDeliveryText(lang); clearInterval(aaVisualTimer);
     $('aaLoadingTopics').replaceChildren(); $('aaLeaveReport').hidden = false; $('aaLeaveReport').textContent = labels[6]; $('aaWaitNote').textContent = labels[5]; $('lt').textContent = labels[2]; $('le').textContent = labels[3];
-    const selected = (boot.deliveryOptions || []).find(o => Number(o.seconds) === total);
+    const selected = (boot.deliveryOptions || []).find(o => o.id === status.delivery_option) || (boot.deliveryOptions || []).find(o => Number(o.seconds) === total);
     const duration = aaDeliveryDuration(total, lang);
     const messages = { ta: `உங்கள் விருப்பப்படி, நீங்கள் தேர்வு செய்த ${duration} அறிக்கை தயாரிக்கப்பட்டு வருகிறது.`, ml: `നിങ്ങൾ തിരഞ്ഞെടുത്ത ${duration} സമയക്രമം അനുസരിച്ച് റിപ്പോർട്ട് തയ്യാറാക്കുന്നു.`, hi: `आपके चुने हुए ${duration} के अनुसार रिपोर्ट तैयार हो रही है।`, te: `మీరు ఎంచుకున్న ${duration} ప్రకారం నివేదిక సిద్ధమవుతోంది.`, gu: `તમે પસંદ કરેલા ${duration} મુજબ રિપોર્ટ તૈયાર થઈ રહ્યો છે.`, ur: `آپ کے منتخب کردہ ${duration} کے مطابق رپورٹ تیار ہو رہی ہے۔` };
     const note = $('aaSelectedTimeNote');
@@ -869,9 +876,10 @@ async function runAll() {
     try {
         const job = async action => {
             const r = await fetch(boot.endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: sig, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, csrf: boot.csrf, report_id: paidReportId || pendingOrder?.id, context: { calculated_data: facts }, ...(!boot.reportMode && action === "queue" && aaSelectedDelivery ? { delivery_option: aaSelectedDelivery } : {}) }) });
-            const j = await r.json(); if (!r.ok || !j.success) throw Error(j.code === 'REPORT_SCHEMA' ? 'Report setup incomplete. Contact support.' : 'Report service unavailable. Please try again.' + (j.error_id ? ' Reference: ' + j.error_id : '')); return j;
+            const j = await r.json(); if (j.code === 'REPORT_EXPIRED') { location.reload(); throw Error('Report expired'); } if (!r.ok || !j.success) throw Error(j.code === 'REPORT_SCHEMA' ? 'Report setup incomplete. Contact support.' : 'Report service unavailable. Please try again.' + (j.error_id ? ' Reference: ' + j.error_id : '')); return j;
         };
         let status = await job('queue');
+        if (status.delivery_remaining <= 0 && status.done.length === status.total) $('ld').style.display = 'none';
         if (aaReadyNavigation() && (status.delivery_remaining > 0 || status.done.length < status.total)) $('ld').style.display = 'block';
         if (status.delivery_seconds > 0 && (status.delivery_remaining > 0 || status.done.length < status.total)) {
             $('payPreview').hidden = true;

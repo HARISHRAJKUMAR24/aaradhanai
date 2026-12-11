@@ -122,6 +122,14 @@ $customerDuration = customerPlanDuration(
     $currentReport ?? null
 );
 
+// Expired reports never render the report markup or load horoscope.js.
+if ($reportMode && !empty($customerDuration['expired'])) {
+    $lang = $currentReport['language_code'] ?? 'en';
+    $messages = ['ta'=>['அறிக்கை காலாவதியானது','உங்கள் அறிக்கையை பார்க்கும் காலம் முடிந்துவிட்டது.','சேவைகளுக்கு திரும்பவும்'], 'ml'=>['റിപ്പോർട്ട് കാലാവധി കഴിഞ്ഞു','റിപ്പോർട്ട് കാണാനുള്ള കാലാവധി അവസാനിച്ചു.','സേവനങ്ങളിലേക്ക് മടങ്ങുക']];
+    $m = $messages[$lang] ?? ['Report access expired','Your report access period has expired.','Back to services'];
+    ?><!doctype html><html lang="<?= h($lang) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h($m[0]) ?> | AARADHANAI</title><link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/style.css"><?php websiteThemeStyles(); ?><style>.aa-expired{max-width:560px;margin:64px auto;padding:32px 24px;text-align:center;border:1px solid var(--aa-border,#ddd);border-radius:24px;background:var(--aa-surface,#fff);color:var(--aa-paragraph,#333)}.aa-expired img{width:80px;height:80px;object-fit:contain}.aa-expired a{display:inline-block;padding:14px 24px;border-radius:12px;background:var(--aa-button-bg,#50151f);color:var(--aa-button-text,#fff);text-decoration:none}.aa-expired h1{color:var(--aa-heading,#50151f)}</style></head><body><?php require __DIR__.'/includes/nav-bar.php'; ?><main class="aa-expired"><img src="<?= h(customerLogo()) ?>" alt="AARADHANAI"><h1><?= h($m[0]) ?></h1><p><?= h($d['name']) ?></p><p><?= h($m[1]) ?></p><p><?= h($customerDuration['expiry_date']) ?> IST</p><a href="<?= h($base.'/') ?>"><?= h($m[2]) ?></a></main><?php require __DIR__.'/includes/footer.php'; ?></body></html><?php
+    exit;
+}
 $deliveryOptions = aaReportTimeOptions($d);
 $rawDelivery = json_decode($d['report_time_config'] ?? '[]', true);
 foreach ($deliveryOptions as &$option) {
@@ -686,9 +694,9 @@ $config = [
     <?php require __DIR__ . '/includes/footer.php'; ?>
 
     <script id="astroConfig" type="application/json">
-        <?= json_encode(['config' => $config, 'deliveryOptions' => $deliveryOptions, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
+        <?= json_encode(['config' => $config, 'deliveryOptions' => $deliveryOptions, 'expiryTimestamp' => $customerDuration['expiry_timestamp'] ?? null, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
     </script>
-    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=delivery-loader4" defer></script>
+    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=expiry-delivery5" defer></script>
 </body>
 
 </html>

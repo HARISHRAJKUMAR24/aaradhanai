@@ -115,7 +115,7 @@ function customerPlanDuration(
 
     $startDate = new DateTimeImmutable(
         $start,
-       $timezone
+        new DateTimeZone('UTC')
     );
 
     $startDate = $startDate->setTimezone($timezone);
@@ -153,6 +153,7 @@ function customerPlanDuration(
     $result['expiry_date'] =
         $expiry->format('d-m-Y h:i A');
 
+    $result['expiry_timestamp'] = $expiry->getTimestamp();
     $result['expired'] =
         new DateTimeImmutable('now', $timezone) >= $expiry;
 
