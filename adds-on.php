@@ -145,7 +145,9 @@ function th($s)
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <link rel="icon" href="<?= th(customerFavicon()) ?>">
-    <?php $aaSeoPage = ['kind'=>'tool','row'=>$tool]; require __DIR__ . '/includes/seo-header.php'; unset($aaSeoPage); ?>
+    <?php $aaSeoPage = ['kind' => 'tool', 'row' => $tool];
+    require __DIR__ . '/includes/seo-header.php';
+    unset($aaSeoPage); ?>
     <style>
         * {
             box-sizing: border-box
@@ -806,7 +808,12 @@ function th($s)
             }
         }
     </style>
-<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script><script src="/assets/js/tool-astronomy.js"></script><?php addonToolStyles(); aaCompactInterconnectStyles(); ?></head>
+    <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+    <script src="<?= SITE_URL ?>/assets/js/tool-astronomy.js"></script>
+    <script src="<?= SITE_URL ?>/assets/js/tool-form-renderer.js"></script>
+    <?php addonToolStyles();
+    aaCompactInterconnectStyles(); ?>
+</head>
 
 <body><?php require __DIR__ . '/includes/nav-bar.php'; ?><main><small>AARADHANAI · ASTRO TOOLS</small>
         <h1><?= th($tool['name']) ?></h1>
@@ -835,7 +842,6 @@ function th($s)
     </main><?php aaCompactInterconnect($c['interconnect'] ?? [], 0, (int)$tool['id']); ?><?php require __DIR__ . '/includes/footer.php'; ?><script type="application/json" id="cfg">
         <?= json_encode(array_intersect_key($c, array_flip(['form_config', 'form_design', 'output_design'])), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?>
     </script>
-    <script src="/assets/js/tool-form-renderer.js?v=7"></script>
     <script>
         const c = JSON.parse(document.getElementById('cfg').textContent),
             f = document.getElementById('test'),
