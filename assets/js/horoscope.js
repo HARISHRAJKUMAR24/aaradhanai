@@ -1,6 +1,13 @@
+function aaChoiceSvg(value) {
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 40 40'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('width', '100%'); svg.setAttribute('height', '100%');
+    const path = document.createElementNS(ns, 'path'); const key = String(value).toLowerCase();
+    path.setAttribute('d', key === 'male' ? 'M24 16a10 10 0 1 0 0 14a10 10 0 0 0 0-14 M24 16L35 5 M25 5H35V15' : key === 'female' ? 'M20 4a10 10 0 1 0 0 20a10 10 0 0 0 0-20 M20 24V37 M13 31H27' : 'M20 4L24 15L36 20L24 25L20 36L16 25L4 20L16 15Z');
+    path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '1.8'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round'); svg.append(path); return svg;
+}
 const boot = JSON.parse(document.getElementById("astroConfig").textContent);
 if (boot.reportMode && boot.expiryTimestamp) {
-    const checkExpiry = () => { if (Date.now() >= Number(boot.expiryTimestamp)*1000) { document.querySelector('main')?.replaceChildren(); location.reload(); } };
+    const checkExpiry = () => { if (Date.now() >= Number(boot.expiryTimestamp) * 1000) { document.querySelector('main')?.replaceChildren(); location.reload(); } };
     setInterval(checkExpiry, 1000); document.addEventListener('visibilitychange', checkExpiry);
 }
 
@@ -249,7 +256,7 @@ function locationMessage(key) {
     return (messages[locationLanguage()] || messages.en)[key];
 }
 async function fetchLocations(query, signal) {
-    query = String(query || '').normalize('NFC').trim();
+    query = aaLocationKey(query);
     if ([...query].length < 2) return [];
     const lang = locationLanguage(), key = lang + ':' + query.toLocaleLowerCase();
     const cached = locationCache.get(key);
@@ -318,6 +325,47 @@ async function fetchLocations(query, signal) {
     return results;
 }
 
+const aaLocationResolvers = new WeakMap();
+const aaLocationKey = value => String(value ?? '').normalize('NFC').toLowerCase().trim().replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ');
+// Merge only nearby records with the same complete administrative label.
+function aaDeduplicateLocations(results) {
+    const sorted = results.filter(validCoordinates).slice().sort((a, b) => getPlacePriority(b) - getPlacePriority(a));
+    const unique = [];
+    for (const feature of sorted) {
+        const d = getLocationDetails(feature.properties);
+        const key = aaLocationKey(d.city);
+        const [lon, lat] = feature.geometry.coordinates;
+        const duplicate = d.city && d.state && d.country && unique.some(other => {
+            const o = getLocationDetails(other.properties);
+            if (aaLocationKey(o.city) !== key || aaLocationKey(o.state) !== aaLocationKey(d.state) || aaLocationKey(o.country) !== aaLocationKey(d.country)) return false;
+            if (o.district && d.district && aaLocationKey(o.district) !== aaLocationKey(d.district) && aaLocationKey(o.district) !== key && aaLocationKey(d.district) !== key) return false;
+            const [x, y] = other.geometry.coordinates;
+            const rad = Math.PI / 180;
+            const h = Math.sin((lat - y) * rad / 2) ** 2 + Math.cos(lat * rad) * Math.cos(y * rad) * Math.sin((lon - x) * rad / 2) ** 2;
+            return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, h))) <= 5;
+        });
+        if (!duplicate) unique.push(feature);
+    }
+    return unique;
+}
+function aaExactLocationMatches(query, results) {
+    const key = aaLocationKey(query);
+    const matches = aaDeduplicateLocations(results).filter(feature => {
+        const p = feature.properties || {}, d = getLocationDetails(p);
+        return [d.city, d.display, p.name, p.city, p.locality, p.municipality,
+        [d.city, d.district].filter(Boolean).join(', '), [d.city, d.state].filter(Boolean).join(', '),
+        [d.city, d.state, d.country].filter(Boolean).join(', ')]
+            .some(value => value && aaLocationKey(value) === key);
+    });
+    // Prefer a named settlement over its enclosing administrative district.
+    const settlements = matches.filter(f => getPlacePriority(f) >= 70 && aaLocationKey(getLocationDetails(f.properties).city) === key);
+    if (settlements.length === 1 && matches.every(f => {
+        if (f === settlements[0]) return true;
+        const a = getLocationDetails(f.properties), b = getLocationDetails(settlements[0].properties);
+        return getPlacePriority(f) <= 65 && a.state && a.country && aaLocationKey(a.state) === aaLocationKey(b.state) && aaLocationKey(a.country) === aaLocationKey(b.country) && aaLocationKey(a.city) === key;
+    })) return settlements;
+    return matches;
+}
 function attachLocationAutocomplete(inputEl, onSelect) {
     const wrap = document.createElement('div');
     wrap.className = 'loc-wrap';
@@ -342,6 +390,9 @@ function attachLocationAutocomplete(inputEl, onSelect) {
     let currentItems = [];
     let version = 0;
     let composing = false;
+    let resolving = false;
+    let lastResults = [];
+    let lastQuery = "";
 
     const closeDropdown = () => {
         listBox.hidden = true;
@@ -400,11 +451,14 @@ function attachLocationAutocomplete(inputEl, onSelect) {
             if (reqController) reqController.abort();
             reqController = new AbortController();
             try {
-                const results = await fetchLocations(q, reqController.signal);
+                const results = aaDeduplicateLocations(await fetchLocations(q, reqController.signal));
                 if (currentVersion !== version || inputEl.value.trim() !== q) return;
 
                 listBox.replaceChildren();
                 currentItems = results;
+                lastResults = results; lastQuery = aaLocationKey(q);
+                const exact = aaExactLocationMatches(q, results);
+                if (exact.length === 1) { chooseFeature(exact[0]); return; }
                 activeIndex = -1;
 
                 if (!results.length) {
@@ -432,8 +486,11 @@ function attachLocationAutocomplete(inputEl, onSelect) {
                     const title = document.createElement('strong');
 
                     title.textContent = details.city || p.name || 'Unknown';
+                    const subtitle = document.createElement('small');
+                    subtitle.textContent = details.display;
+                    subtitle.style.display = 'block';
 
-                    info.appendChild(title);
+                    info.append(title, subtitle);
 
                     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                     icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('class', 'loc-pin'); icon.setAttribute('aria-hidden', 'true');
@@ -474,6 +531,29 @@ function attachLocationAutocomplete(inputEl, onSelect) {
             }
         }, locationCache.has(locationLanguage() + ':' + q.normalize('NFC').toLocaleLowerCase()) ? 0 : 80);
     };
+    aaLocationResolvers.set(inputEl, async () => {
+        const q = inputEl.value.trim();
+        if (!q || composing) throw Error(locationMessage('select'));
+        const currentVersion = ++version;
+        clearTimeout(timer); reqController?.abort();
+        const controller = new AbortController(); reqController = controller; resolving = true;
+        statusBadge.hidden = false; statusBadge.className = 'loc-meta searching';
+        statusBadge.textContent = locationMessage('search');
+        try {
+            const results = lastQuery === aaLocationKey(q) && lastResults.length ? lastResults : await fetchLocations(q, controller.signal);
+            if (currentVersion !== version || inputEl.value.trim() !== q || !inputEl.isConnected) throw Error(locationMessage('select'));
+            const matches = aaExactLocationMatches(q, results);
+            if (matches.length === 1) { chooseFeature(matches[0]); return; }
+            statusBadge.className = 'loc-meta warn';
+            statusBadge.textContent = locationMessage(results.length ? 'select' : 'empty');
+            inputEl.focus(); handleInput();
+            throw Error(locationMessage(results.length ? 'select' : 'empty'));
+        } catch (err) {
+            if (currentVersion === version) { statusBadge.className = 'loc-meta warn'; statusBadge.textContent = err.name === 'AbortError' ? locationMessage('select') : err.message; }
+            throw Error(err.name === 'AbortError' ? locationMessage('select') : err.message);
+        } finally { resolving = false; }
+    });
+
     inputEl.addEventListener('compositionstart', () => { composing = true; version++; clearTimeout(timer); reqController?.abort(); onSelect(null); closeDropdown(); });
     inputEl.addEventListener('compositionend', () => { composing = false; handleInput(); });
     inputEl.addEventListener('input', e => { if (!e.isComposing) handleInput(); });
@@ -497,7 +577,7 @@ function attachLocationAutocomplete(inputEl, onSelect) {
     });
 
     document.addEventListener('click', e => {
-        if (!wrap.contains(e.target)) { version++; clearTimeout(timer); reqController?.abort(); closeDropdown(); if (statusBadge.classList.contains('searching')) statusBadge.hidden = true; }
+        if (!wrap.contains(e.target) && !resolving) { listBox.hidden = true; }
     });
 }
 
@@ -599,11 +679,29 @@ const form = $('f'); form.noValidate = true;
 form.classList.add('astro-db-form');
 const panel = form.closest('.panel');
 panel?.classList.add('astro-db-panel');
+function aaAdvancedDesign(root, d) {
+    if (!root) return;
+    root.classList.add('aa-design-scope');
+    const colors = ["inputBackground", "inputTextColor", "labelColor", "buttonBackground", "buttonTextColor", "focusColor", "headingColor", "placeholderColor"], limits = { "inputPadding": [0, 30], "labelSize": [10, 30], "labelWeight": [100, 900], "buttonRadius": [0, 50], "buttonHeight": [32, 100], "buttonFontSize": [10, 30], "headingSize": [14, 48], "borderWidth": [0, 4], "textareaHeight": [40, 300], "focusWidth": [0, 6], "controlSize": [12, 32] };
+    for (const k of [...colors, ...Object.keys(limits)]) {
+        const v = d[k], range = limits[k];
+        const ok = range ? Number.isInteger(v) && v >= range[0] && v <= range[1] : typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+        if (ok) root.style.setProperty('--aad-' + k, String(v) + (range && k !== 'labelWeight' ? 'px' : '')); else root.style.removeProperty('--aad-' + k);
+    }
+    for (const [k, allowed] of Object.entries({ buttonAlign: ['left', 'center', 'right', 'stretch'], formShadow: ['none', 'soft', 'strong'], formAnimation: ['none', 'fade', 'rise'] })) {
+        if (allowed.includes(d[k])) root.dataset[k] = d[k]; else delete root.dataset[k];
+    }
+}
+
 function applySavedDesign(d) {
+    aaAdvancedDesign(form, d);
     const color = (v, f) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(v)) ? v : f;
     const num = (v, f, min, max) => v == null || v === '' || !Number.isFinite(Number(v)) ? f : Math.max(min, Math.min(max, Number(v)));
-    const vars = { primary: color(d.color, '#b45309'), bg: color(d.background, '#ffffff'), text: color(d.textColor, '#292524'), border: color(d.borderColor, '#d6d3d1'), radius: num(d.radius, 10, 0, 40) + 'px', height: num(d.height, 44, 24, 100) + 'px', gap: num(d.gap, 16, 0, 50) + 'px', padding: num(d.padding, 20, 0, 50) + 'px', size: num(d.fontSize, 14, 10, 30) + 'px', font: ['Arial', 'Verdana', 'Georgia', 'Tahoma', 'sans-serif', 'system-ui'].includes(d.fontFamily) ? d.fontFamily : 'Arial', desktop: num(d.desktop, 2, 1, 4), tablet: num(d.tablet, 2, 1, 4), mobile: num(d.mobile, 1, 1, 2) };
+    const vars = { primary: color(d.color, '#b45309'), bg: color(d.background, '#ffffff'), text: color(d.textColor, '#292524'), border: color(d.borderColor, '#d6d3d1'), radius: num(d.radius, 10, 0, 40) + 'px', height: num(d.height, 44, 24, 100) + 'px', gap: num(d.gap, 16, 0, 50) + 'px', padding: num(d.padding, 20, 0, 50) + 'px', size: num(d.fontSize, 14, 10, 30) + 'px', font: ['Arial', 'Verdana', 'Georgia', 'Tahoma', 'Inter', 'Roboto', 'Noto Sans Tamil', 'Noto Sans Malayalam', 'sans-serif', 'system-ui'].includes(d.fontFamily) ? d.fontFamily : 'Arial', desktop: num(d.desktop, 2, 1, 4), tablet: num(d.tablet, 2, 1, 4), mobile: num(d.mobile, 1, 1, 2) };
     for (const [k, v] of Object.entries(vars)) panel?.style.setProperty('--astro-' + k, String(v));
+    const choiceInt = (v, f, min, max) => Number.isInteger(v) && v >= min && v <= max ? v : f;
+    const choiceVars = { desktop: choiceInt(d.choiceColumns, 2, 1, 6), tablet: choiceInt(d.choiceTabletColumns, 2, 1, 6), mobile: choiceInt(d.choiceMobileColumns, 1, 1, 4), gap: choiceInt(d.choiceGap, 8, 0, 30) + 'px', radius: choiceInt(d.choiceRadius, 10, 0, 40) + 'px', icon: choiceInt(d.choiceIconSize, 36, 20, 64) + 'px', height: choiceInt(d.choiceMinHeight, 85, 44, 160) + 'px' };
+    for (const [k, v] of Object.entries(choiceVars)) form.style.setProperty('--aa-choice-' + k, String(v));
     panel?.classList.toggle('astro-wizard-panel', !!d.wizard);
     form.classList.toggle('astro-wizard', !!d.wizard);
     const heading = form.querySelector('h2:not([hidden])'); if (heading) heading.textContent = d.title || 'Enter your birth details';
@@ -627,11 +725,82 @@ function updateStep() {
     $('wizardBar').style.width = Math.max(0, Math.min(100, pct)) + '%'; track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', tr()[3]); track.setAttribute('aria-valuenow', String(Math.max(0, Math.min(100, pct))));
     $('wizardBack').hidden = !wizard || step === 0; $('wizardNext').hidden = !wizard || step >= fields.length - 1;
     $('generate').hidden = wizard && step < fields.length - 1;
-    $('wizardBack').textContent = tr()[0]; $('wizardNext').textContent = tr()[1]; $('generate').textContent = !boot.free && !paidReportId ? 'Generate Preview' : ($('lang').value === 'en' ? (config.design_config?.buttonText || tr()[2]) : tr()[2]);
+    $('wizardBack').textContent = tr()[0]; $('wizardNext').textContent = tr()[1]; $('generate').textContent = (typeof config.design_config?.buttonText === 'string' && config.design_config.buttonText.trim()) || (!boot.free && !paidReportId ? 'Generate Preview' : tr()[2]);
 }
-function validField(item) { const { f, w } = item; if (f.disabled) return true; const v = controls.get(f.key)?.(); if (f.type === 'location' && v && !selectedCoords) return false; if (f.required && (v == null || v === '' || v === false || (Array.isArray(v) && !v.length))) return false; return [...w.querySelectorAll('input,select,textarea')].every(n => n.disabled || n.checkValidity()); }
-$('wizardNext').onclick = () => { if (!validField(fields[step])) { aaErrorPopup(tr()[12]); return; } $('err').textContent = ''; step++; updateStep(); aaSaveDraft(); };
+function validField(item) { const { f, w } = item; if (f.disabled) return true; const v = controls.get(f.key)?.(); if (f.type === 'location' && v && !selectedCoords) return false; if (f.required && (v == null || v === '' || v === false || (Array.isArray(v) && !v.length))) return false; return [...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].every(n => n.disabled || n.checkValidity()); }
+let aaLocationValidationBusy = false;
+async function aaResolveFieldLocation(item) {
+    if (!item || item.f.disabled || item.f.type !== 'location' || selectedCoords) return;
+    const input = item.w.querySelector('input');
+    if (input?.value.trim()) { const resolve = aaLocationResolvers.get(input); if (!resolve) throw Error(locationMessage('select')); await resolve(); }
+}
+$('wizardNext').onclick = async () => {
+    if (aaLocationValidationBusy) return;
+    aaLocationValidationBusy = true;
+    const button = $('wizardNext'); button.disabled = true;
+    try { await aaResolveFieldLocation(fields[step]); if (!validField(fields[step])) { aaErrorPopup(tr()[12]); return; } $('err').textContent = ''; step++; updateStep(); aaSaveDraft(); }
+    catch (e) { aaErrorPopup(e.message); }
+    finally { aaLocationValidationBusy = false; button.disabled = false; }
+};
 $('wizardBack').onclick = () => { step = Math.max(0, step - 1); updateStep(); aaSaveDraft(); };
+// Presentation adapter: the original time input remains the canonical value.
+const aaTimeAdapters = new WeakMap();
+function aaTimePicker(input, f) {
+    if (f.timeStyle === 'native' || !['dropdown', 'split'].includes(f.timeStyle)) return;
+    const is12 = String(f.format) === '12', seconds = f.seconds === true;
+    const interval = [1, 5, 10, 15, 30].includes(Number(f.minuteStep)) ? Number(f.minuteStep) : 1;
+    if (seconds) input.step = '1';
+    const row = document.createElement('div');
+    row.className = 'aa-time-parts';
+    Object.assign(row.style, { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', width: '100%' });
+    input.after(row); input.style.display = 'none'; input.tabIndex = -1;
+    const pad = v => String(v).padStart(2, '0');
+    const parts = [];
+    function part(label, min, max, step) {
+        const n = document.createElement(f.timeStyle === 'split' ? 'input' : 'select');
+        n.dataset.aaTimePart = '1'; n.setAttribute('aria-label', label);
+        Object.assign(n.style, { flex: '1 1 60px', minWidth: '0', width: '0', boxSizing: 'border-box' });
+        if (n.tagName === 'SELECT') {
+            n.add(new Option(label, ''));
+            for (let i = min; i <= max; i += step) n.add(new Option(pad(i), pad(i)));
+        } else { n.type = 'number'; n.min = min; n.max = max; n.step = step; n.placeholder = label; }
+        row.append(n); parts.push(n); n.addEventListener('input', commit); n.addEventListener('change', commit); return n;
+    }
+    const h = part('HH', is12 ? 1 : 0, is12 ? 12 : 23, 1), m = part('MM', 0, 59, interval), sec = seconds ? part('SS', 0, 59, 1) : null;
+    let meridian = 'AM', ampm = null, buttons = [];
+    if (is12) {
+        if (f.ampmStyle === 'dropdown') {
+            ampm = document.createElement('select'); ampm.dataset.aaTimePart = '1'; ampm.setAttribute('aria-label', 'AM / PM');
+            ['AM', 'PM'].forEach(v => ampm.add(new Option(v, v))); ampm.style.flex = '0 1 80px'; ampm.style.minWidth = '0'; row.append(ampm);
+            ampm.addEventListener('change', () => { meridian = ampm.value; commit(); });
+        } else {
+            const group = document.createElement('div'); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'AM / PM'); group.style.display = 'flex'; group.style.gap = '4px'; row.append(group);
+            ['AM', 'PM'].forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v; Object.assign(b.style, { padding: '8px', border: '1px solid var(--astro-border)', borderRadius: 'var(--astro-radius)', cursor: 'pointer' }); b.onclick = () => { meridian = v; paint(); commit(); }; group.append(b); buttons.push(b); });
+        }
+    }
+    function paint() { buttons.forEach(b => { const active = b.textContent === meridian; b.setAttribute('aria-pressed', String(active)); b.style.background = active ? 'var(--astro-primary)' : 'var(--astro-bg)'; b.style.color = active ? '#fff' : 'var(--astro-text)'; }); }
+    function commit() {
+        if (input.disabled || input.readOnly) return;
+        const complete = parts.every(n => n.value !== '' && n.checkValidity());
+        input.setCustomValidity(!complete && parts.some(n => n.value !== '') ? 'Complete birth time' : '');
+        const hour = Number(h.value), minute = Number(m.value), second = sec ? Number(sec.value) : 0;
+        input.value = complete ? pad(is12 ? (hour % 12) + (meridian === 'PM' ? 12 : 0) : hour) + ':' + pad(minute) + (seconds ? ':' + pad(second) : '') : '';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function setPart(n, v) { if (n.tagName === 'SELECT' && v !== '' && ![...n.options].some(o => o.value === v)) n.add(new Option(v, v)); n.value = v; }
+    function sync() {
+        input.setCustomValidity('');
+        const match = input.value.match(/^(\d{2}):(\d{2})(?::(\d{2}))?$/);
+        const hour = match ? Number(match[1]) : 0;
+        setPart(h, match ? pad(is12 ? (hour % 12 || 12) : hour) : ''); setPart(m, match ? match[2] : ''); if (sec) setPart(sec, match ? (match[3] || '00') : '');
+        meridian = hour >= 12 ? 'PM' : 'AM'; if (ampm) ampm.value = meridian; paint();
+        row.hidden = input.hidden; row.style.display = input.hidden ? 'none' : 'flex';
+        [...parts, ...(ampm ? [ampm] : []), ...buttons].forEach(n => n.disabled = input.disabled || input.readOnly);
+    }
+    aaTimeAdapters.set(input, sync); sync();
+}
+function aaSyncTimePickers(w) { w.querySelectorAll('input[type=time]').forEach(n => aaTimeAdapters.get(n)?.()); }
+
 function loadConfig(x) {
     if (!Array.isArray(x.form_config) || !Array.isArray(x.topics_config)) throw Error('Invalid configuration');
     config = x; const d = x.design_config || {}; wizard = !!d.wizard; applySavedDesign(d); step = 0; controls.clear(); fields = []; selectedCoords = null;
@@ -648,17 +817,17 @@ function loadConfig(x) {
         const opts = (f.options || []).map(o => typeof o === 'string' ? o : o.value);
         const optionLabel = (o, i) => translations().options?.[i] || o;
         if (f.type === 'time' && f.approximate) {
-            const exact = document.createElement('input'); exact.type = 'time'; exact.required = !!f.required; w.append(exact);
+            const exact = document.createElement('input'); exact.type = 'time'; exact.required = !!f.required; exact.readOnly = !!f.readonly; exact.value = f.default || ''; w.append(exact); aaTimePicker(exact, f);
             const check = document.createElement('input'); check.type = 'checkbox'; const cl = document.createElement('label'), ct = document.createTextNode(''); cl.className = 'astro-unknown'; cl.append(check, ct); w.append(cl);
             const box = document.createElement('div'); box.className = 'approx-box'; box.hidden = true; const title = document.createElement('strong'); box.append(title); const row = document.createElement('div'); row.className = 'choice-grid'; box.append(row); w.append(box);
             periods.forEach((p, i) => { const lab = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'); lab.className = 'choice-card'; r.type = 'radio'; r.name = 'period_' + fields.length; r.value = p; r.disabled = true; lab.append(r, t); row.append(lab); updates.push(() => t.textContent = tr()[6 + i] + ' · ' + p); });
-            check.onchange = () => { exact.hidden = check.checked; exact.disabled = check.checked || !!f.disabled; box.hidden = !check.checked; row.querySelectorAll('input').forEach(r => r.disabled = !check.checked || !!f.disabled); };
-            exact.disabled = check.disabled = !!f.disabled; updates.push(() => { ct.textContent = ' ' + tr()[4]; title.textContent = tr()[5]; }); controls.set(f.key, () => check.checked ? (row.querySelector(':checked')?.value ? 'approximate: ' + row.querySelector(':checked').value : '') : exact.value);
+            check.onchange = () => { exact.hidden = check.checked; exact.disabled = check.checked || !!f.disabled; box.hidden = !check.checked; row.querySelectorAll('input').forEach(r => r.disabled = !check.checked || !!f.disabled); aaSyncTimePickers(w); };
+            exact.disabled = check.disabled = !!f.disabled; aaSyncTimePickers(w); updates.push(() => { ct.textContent = ' ' + tr()[4]; title.textContent = tr()[5]; }); controls.set(f.key, () => check.checked ? (row.querySelector(':checked')?.value ? 'approximate: ' + row.querySelector(':checked').value : '') : exact.value);
         } else if (f.type === 'radio' && f.choiceStyle !== 'dropdown') {
-            const row = document.createElement('div'); row.className = 'choice-grid'; w.append(row); opts.forEach((o, i) => { const lab = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'); lab.className = 'choice-card'; r.type = 'radio'; r.name = 'choice_' + fields.length; r.value = o; r.required = !!f.required; r.disabled = !!f.disabled; r.checked = o === f.default; lab.append(r); if (f.iconCards) { const icon = document.createElement('span'); icon.className = 'choice-icon'; icon.textContent = ({ male: '♂', female: '♀' })[String(o).toLowerCase()] || '✦'; lab.append(icon); } lab.append(t); row.append(lab); updates.push(() => t.textContent = optionLabel(o, i)); }); controls.set(f.key, () => row.querySelector(':checked')?.value || '');
+            const row = document.createElement('div'); row.className = 'choice-grid' + (d.choiceStyle === 'card' ? ' aa-global-choice' : d.choiceStyle === 'radio' ? ' aa-global-choice aa-global-radio' : ''); w.append(row); opts.forEach((o, i) => { const lab = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'); lab.className = 'choice-card'; r.type = 'radio'; r.name = 'choice_' + fields.length; r.value = o; r.required = !!f.required; r.disabled = !!f.disabled; r.checked = o === f.default; lab.append(r); if ((typeof d.iconCards === 'boolean' ? d.iconCards : f.iconCards)) { const icon = document.createElement('span'); icon.className = 'choice-icon'; if (d.choiceStyle === 'radio') icon.append(aaChoiceSvg(o)); else icon.textContent = ({ male: '♂', female: '♀' })[String(o).toLowerCase()] || '✦'; lab.append(icon); } lab.append(t); row.append(lab); updates.push(() => t.textContent = optionLabel(o, i)); }); controls.set(f.key, () => row.querySelector(':checked')?.value || '');
         } else {
             if (['select', 'radio', 'multiselect'].includes(f.type)) { n = document.createElement('select'); n.multiple = f.type === 'multiselect'; if (!n.multiple) n.add(new Option('—', '')); opts.forEach((o, i) => { const op = new Option(o, o); n.add(op); updates.push(() => op.textContent = optionLabel(o, i)); }); } else if (f.type === 'textarea') n = document.createElement('textarea'); else { n = document.createElement('input'); n.type = ['date', 'time', 'number', 'email', 'tel', 'password', 'range', 'checkbox'].includes(f.type) ? f.type : 'text'; }
-            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); if (f.type === 'location') attachLocationAutocomplete(n, c => { selectedCoords = c; aaSaveDraft(); }); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
+            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); if (f.type === 'time') aaTimePicker(n, f); if (f.type === 'location') attachLocationAutocomplete(n, c => { selectedCoords = c; aaSaveDraft(); }); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
         }
         const help = document.createElement('p'); help.className = 'note'; w.append(help); updates.push(() => { l.textContent = translations().label || f.label || f.key; help.textContent = translations().help || f.help || ''; }); fields.push({ f, w, updates });
     }
@@ -825,7 +994,7 @@ function aaChooseDelivery() {
     for (const option of options) {
         const button = document.createElement('button'); button.type = 'button'; button.textContent = option.seconds ? aaDeliveryDuration(option.seconds, lang) : labels[1]; button.setAttribute('aria-pressed', 'false');
         button.onclick = () => { chosen = option.id; next.disabled = false; for (const el of list.children) { el.classList.toggle('is-selected', el === button); el.setAttribute('aria-pressed', String(el === button)); } };
-        if (option.is_default === true) { const tag = document.createElement('small'); tag.className = 'aa-delivery-description'; tag.textContent = ({ta:'இயல்புநிலை',ml:'ഡിഫോൾട്ട്'})[lang] || 'Default'; tag.style.fontWeight = '700'; button.append(tag); }
+        if (option.is_default === true) { const tag = document.createElement('small'); tag.className = 'aa-delivery-description'; tag.textContent = ({ ta: 'இயல்புநிலை', ml: 'ഡിഫോൾട്ട്' })[lang] || 'Default'; tag.style.fontWeight = '700'; button.append(tag); }
         if (option.text) { const desc = document.createElement('small'); desc.className = 'aa-delivery-description'; desc.textContent = option.text; button.append(desc); }
         list.append(button);
         if (option === defaultOption) button.click();
@@ -1059,7 +1228,7 @@ function aaCheckoutDialog(q, cancelOnly = false) {
     return new Promise(resolve => {
         const d = document.createElement('dialog'); d.className = 'aa-checkout-dialog'; d.setAttribute('aria-label', 'Payment options');
         const node = (tag, text, parent = d) => { const e = document.createElement(tag); e.textContent = text; parent.append(e); return e; };
-        const button = (text, fn, parent = d) => { const e = node('button', text, parent); e.type = 'button'; e.className = 'utm_tracking'; e.dataset.utmAction = ({'Apply':'coupon_apply_click','Remove':'coupon_remove_click','Back':'payment_back_click','Cancel payment':'payment_cancel_click','Continue payment':'payment_resume_click','Ignore coupon & continue':'coupon_ignore_click'})[text] || 'payment_click'; e.onclick = fn; return e; };
+        const button = (text, fn, parent = d) => { const e = node('button', text, parent); e.type = 'button'; e.className = 'utm_tracking'; e.dataset.utmAction = ({ 'Apply': 'coupon_apply_click', 'Remove': 'coupon_remove_click', 'Back': 'payment_back_click', 'Cancel payment': 'payment_cancel_click', 'Continue payment': 'payment_resume_click', 'Ignore coupon & continue': 'coupon_ignore_click' })[text] || 'payment_click'; e.onclick = fn; return e; };
         let selected = q?.offers?.filter(o => o.auto).sort((a, b) => b.discount - a.discount)[0] || null;
         const finish = v => { d.close(); d.remove(); resolve(v); };
         const confirmCancel = () => { d.replaceChildren(); node('h2', 'Cancel payment?'); node('p', 'Your report remains saved.'); button('Continue payment', () => cancelOnly ? finish(true) : draw()); button('Cancel payment', () => finish(null)); };
@@ -1102,6 +1271,14 @@ $('f').onsubmit = async e => {
         if (!e.restore && aaDobInput()) { if (!aaDobInput().value || !aaDobInput().validity.valid) { aaDobPopup(); return; } if (await aaLookupDob(aaDobInput().value)) return; }
         if (!$('lang').value) { aaLanguagePopup(); return; }
         if (wizard && step < fields.length - 1) { $('wizardNext').click(); return; }
+        if (aaLocationValidationBusy) return;
+        if (!selectedCoords && !e.restore) {
+            aaLocationValidationBusy = true;
+            const button = $('generate'), wasDisabled = button.disabled;
+            button.disabled = true;
+            try { for (const item of fields) await aaResolveFieldLocation(item); }
+            finally { aaLocationValidationBusy = false; button.disabled = wasDisabled; }
+        }
         const invalid = fields.findIndex(i => !validField(i)); if (invalid >= 0) { step = invalid; updateStep(); throw Error((fields[invalid].f.label || fields[invalid].f.key) + ': ' + tr()[12]); }
         if (paymentBusy) return;
         if (ab) ab.abort();
@@ -1180,12 +1357,13 @@ async function restoreSavedReport() {
                 check.checked = String(v).startsWith('approximate:'); check.onchange();
                 if (check.checked) w.querySelectorAll('input[type=radio]').forEach(n => n.checked = ('approximate: ' + n.value) === v);
                 else w.querySelector('input[type=time]').value = v;
-            } else for (const n of w.querySelectorAll('input,select,textarea')) {
+            } else for (const n of w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')) {
                 if (n.type === 'radio') n.checked = n.value === v;
                 else if (n.type === 'checkbox') n.checked = !!v;
                 else if (n.multiple) [...n.options].forEach(o => o.selected = Array.isArray(v) && v.includes(o.value));
                 else n.value = v;
             }
+            aaSyncTimePickers(w);
             if (f.type === 'location') {
                 const c = r.input.birth_coordinates;
                 if (!c || !Number.isFinite(Number(c.latitude)) || !Number.isFinite(Number(c.longitude))) return;
@@ -1225,7 +1403,7 @@ async function aaInitPreferences() {
         aaBindDob();
         const p = await aaPreference({ action: 'load' });
         // Saved DOB already has an authorized report (normally redirected by plan.php already).
-        if (p.report_id && !boot.freshLogin && !boot.editMode) { aaGoToReport(p.report_id); return; }
+        if (p.report_id && !boot.editMode) { aaGoToReport(p.report_id); return; }
         aaRestoreDraft();
         const input = aaDobInput();
         if (input && p.dob) input.value = p.dob;
@@ -1234,9 +1412,8 @@ async function aaInitPreferences() {
         $('lang').onchange();
         $('f').addEventListener('input', aaSaveDraft); $('f').addEventListener('change', aaSaveDraft); window.addEventListener('pagehide', aaSaveDraft);
         $('generate').disabled = false;
-        // One DOB popup after each login; otherwise only when something is still missing.
-        if (boot.freshLogin) aaDobPopup();
-        else if (input && !input.value) aaDobPopup();
+        // Ask only when no DOB is available.
+        if (input && !input.value) aaDobPopup();
         else if (!$('lang').value) aaLanguagePopup();
     } catch (e) { aaErrorPopup(e.message); }
 }
@@ -1245,17 +1422,17 @@ async function aaInitPreferences() {
 function aaDraftKey() { return 'aa-draft-v1:' + boot.draftScope; }
 function aaSaveDraft() {
     if (boot.reportMode || !config || !$('lang').value || aaDraftCleared) return;
-    try { const values = {}; for (const { f, w } of fields) { if (f.disabled) continue; values[f.key] = [...w.querySelectorAll('input,select,textarea')].map(n => ({ value: n.value, checked: n.checked, selected: n.multiple ? [...n.selectedOptions].map(o => o.value) : null })); } sessionStorage.setItem(aaDraftKey(), JSON.stringify({ values, language: $('lang').value, coords: selectedCoords, step, expires: Date.now() + 86400000 })); } catch (e) { }
+    try { const values = {}; for (const { f, w } of fields) { if (f.disabled) continue; values[f.key] = [...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].map(n => ({ value: n.value, checked: n.checked, selected: n.multiple ? [...n.selectedOptions].map(o => o.value) : null })); } sessionStorage.setItem(aaDraftKey(), JSON.stringify({ values, language: $('lang').value, coords: selectedCoords, step, expires: Date.now() + 86400000 })); } catch (e) { }
 }
 function aaClearDraft() { aaDraftCleared = true; try { sessionStorage.removeItem(aaDraftKey()); } catch (e) { } }
-function aaRestoreDraft() { try { const d = JSON.parse(sessionStorage.getItem(aaDraftKey()) || 'null'); if (!d) return; if (d.expires < Date.now()) { sessionStorage.removeItem(aaDraftKey()); return; } if ([...$('lang').options].some(o => o.value === d.language)) { $('lang').value = d.language; $('lang').onchange(); } for (const { f, w } of fields) { const saved = d.values?.[f.key]; if (!Array.isArray(saved) || f.disabled) continue;[...w.querySelectorAll('input,select,textarea')].forEach((n, i) => { const v = saved[i]; if (!v) return; if (n.type === 'radio' || n.type === 'checkbox') { n.checked = !!v.checked; if (n.type === 'checkbox' && f.type === 'time') n.onchange?.(); } else if (n.multiple) { [...n.options].forEach(o => o.selected = v.selected?.includes(o.value)); } else n.value = v.value; }); } if (d.coords && Number.isFinite(d.coords.lat) && Number.isFinite(d.coords.lon)) { selectedCoords = d.coords; const field = fields.find(i => i.f.type === 'location'); const badge = field?.w.querySelector('.loc-meta'); if (badge) { badge.hidden = false; badge.className = 'loc-meta confirmed'; badge.textContent = '✓ ' + d.coords.name; } } step = Math.max(0, Math.min(Number(d.step) || 0, fields.length - 1)); updateStep(); } catch (e) { } }
+function aaRestoreDraft() { try { const d = JSON.parse(sessionStorage.getItem(aaDraftKey()) || 'null'); if (!d) return; if (d.expires < Date.now()) { sessionStorage.removeItem(aaDraftKey()); return; } if ([...$('lang').options].some(o => o.value === d.language)) { $('lang').value = d.language; $('lang').onchange(); } for (const { f, w } of fields) { const saved = d.values?.[f.key]; if (!Array.isArray(saved) || f.disabled) continue;[...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].forEach((n, i) => { const v = saved[i]; if (!v) return; if (n.type === 'radio' || n.type === 'checkbox') { n.checked = !!v.checked; if (n.type === 'checkbox' && f.type === 'time') n.onchange?.(); } else if (n.multiple) { [...n.options].forEach(o => o.selected = v.selected?.includes(o.value)); } else n.value = v.value; }); aaSyncTimePickers(w); } if (d.coords && Number.isFinite(d.coords.lat) && Number.isFinite(d.coords.lon)) { selectedCoords = d.coords; const field = fields.find(i => i.f.type === 'location'); const badge = field?.w.querySelector('.loc-meta'); if (badge) { badge.hidden = false; badge.className = 'loc-meta confirmed'; badge.textContent = '✓ ' + d.coords.name; } } step = Math.max(0, Math.min(Number(d.step) || 0, fields.length - 1)); updateStep(); } catch (e) { } }
 function aaLanguageName(code) { try { return new Intl.DisplayNames([code], { type: 'language' }).of(code) || code; } catch (e) { return code; } }
 function aaSyncLanguageToolbar() {
     const toolbar = $('aaLanguageToolbar'); if (!toolbar) return;
     const select = $('lang'), option = select.selectedOptions[0];
     toolbar.hidden = false;
-    $('aaChangeLanguage').onclick = aaLanguagePopup; const dobButton = $('aaChangeDob'); if (dobButton) { dobButton.onclick = aaDobPopup; $('aaChosenDob').textContent = aaDobInput()?.value || 'Choose DOB'; }
-    const labels = ({ ta: ['அறிக்கை மொழி', 'மாற்று'], ml: ['റിപ്പോർട്ട് ഭാഷ', 'മാറ്റുക'], hi: ['रिपोर्ट की भाषा', 'बदलें'], te: ['నివేదిక భాష', 'మార్చండి'] })[select.value] || ['Report language', 'Change'];
+    $('aaChangeLanguage').onclick = aaLanguagePopup; const dobButton = $('aaChangeDob'); if (dobButton) { dobButton.onclick = aaDobPopup; const rawDob = aaDobInput()?.value || ''; const tamil = select.value === 'ta'; $('aaChosenDob').textContent = /^\d{4}-\d{2}-\d{2}$/.test(rawDob) ? rawDob.split('-').reverse().join('/') : (tamil ? 'தேதியை தேர்வு செய்யவும்' : 'Choose DOB'); if ($('aaChosenDobLabel')) $('aaChosenDobLabel').textContent = tamil ? 'பிறந்த தேதி' : 'Date of birth'; if ($('aaChangeDobLabel')) $('aaChangeDobLabel').textContent = tamil ? 'மாற்று' : 'Change'; }
+    const labels = ({ ta: ['மொழி', 'மாற்று'], ml: ['റിപ്പോർട്ട് ഭാഷ', 'മാറ്റുക'], hi: ['रिपोर्ट की भाषा', 'बदलें'], te: ['నివేదిక భాష', 'మార్చండి'] })[select.value] || ['Report language', 'Change'];
     $('aaChosenLanguageLabel').textContent = labels[0];
     $('aaChosenLanguage').textContent = option?.textContent || 'Choose language';
     $('aaChangeLanguageLabel').textContent = labels[1];
@@ -1269,23 +1446,59 @@ function aaDobInput() {
 function aaDobPopup() {
     const input = aaDobInput(); if (!input) { aaLanguagePopup(); return; }
     let dialog = $('aaDobDialog');
-    if (!dialog) { dialog = document.createElement('dialog'); dialog.id = 'aaDobDialog'; dialog.className = 'aa-pref-dialog'; dialog.setAttribute('aria-label', 'Date of birth'); dialog.innerHTML = '<form><h2>Date of birth</h2><p>Enter your birth date to find your existing report.</p><label for="aaPopupDob">Date of birth</label><input id="aaPopupDob" type="date" required><p role="alert" class="aa-pref-error"></p><button class="aa-pref-submit" type="submit">Continue</button></form>'; document.body.append(dialog); dialog.addEventListener('cancel', e => e.preventDefault()); }
-    const date = $('aaPopupDob'), f = dialog.querySelector('form'), error = dialog.querySelector('[role=alert]');
-    date.value = input.value; date.max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); error.textContent = '';
+    if (!dialog) {
+        dialog = document.createElement('dialog');
+        dialog.id = 'aaDobDialog'; dialog.className = 'aa-pref-dialog';
+        dialog.setAttribute('aria-label', 'Date of birth');
+        dialog.innerHTML = '<form><h2>Date of birth</h2><p>Enter your birth date to find your existing report.</p><div class="aa-dob-grid"><label>Day<select id="aaDobDay" required></select></label><label>Month<select id="aaDobMonth" required></select></label><label>Year<select id="aaDobYear" required></select></label></div><p role="alert" class="aa-pref-error"></p><button class="aa-pref-submit" type="submit">Continue</button></form>';
+        document.body.append(dialog);
+        dialog.addEventListener('cancel', e => e.preventDefault());
+    }
+    const f = dialog.querySelector('form'), error = dialog.querySelector('[role=alert]');
+    const day = $('aaDobDay'), month = $('aaDobMonth'), year = $('aaDobYear');
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const date = input.cloneNode(false); date.removeAttribute('id'); date.disabled = false; date.required = true;
+    date.max = input.max && input.max < today ? input.max : today;
+    const [savedY, savedM, savedD] = input.value.split('-');
+    const maxYear = Number(date.max.slice(0, 4));
+    const minYear = input.min ? Number(input.min.slice(0, 4)) : Math.min(1900, Number(savedY) || 1900);
+    const pad = n => String(n).padStart(2, '0');
+    const fill = (el, label, options, selected) => {
+        el.replaceChildren(new Option(label, ''));
+        for (const [value, text] of options) el.add(new Option(text, value));
+        el.value = selected || ''; if (el.selectedIndex < 0) el.selectedIndex = 0;
+    };
+    fill(year, 'Year', Array.from({ length: Math.max(0, maxYear - minYear + 1) }, (_, i) => [String(maxYear - i), String(maxYear - i)]), savedY);
+    fill(month, 'Month', ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => [pad(i + 1), m]), savedM);
+    const updateDays = selected => {
+        const count = month.value ? new Date(Number(year.value || 2000), Number(month.value), 0).getDate() : 31;
+        fill(day, 'Day', Array.from({ length: count }, (_, i) => [pad(i + 1), pad(i + 1)]), selected);
+    };
+    updateDays(savedD);
+    year.onchange = month.onchange = () => { updateDays(day.value); error.textContent = ''; };
+    day.onchange = () => { error.textContent = ''; };
+    error.textContent = '';
     f.onsubmit = async e => {
         e.preventDefault();
-        const button = f.querySelector('button'), dob = date.value;
-        if (!dob || !date.validity.valid) { error.textContent = 'Enter a valid date of birth.'; return; }
-        button.disabled = true; date.disabled = true; error.textContent = '';
+        const button = f.querySelector('button'), dob = `${year.value}-${month.value}-${day.value}`;
+        date.value = dob;
+        if (!date.value || !date.validity.valid) { error.textContent = 'Enter a valid date of birth.'; return; }
+        button.disabled = true; day.disabled = month.disabled = year.disabled = true; error.textContent = '';
         const seq = ++aaDobSeq;
         try {
             const r = await aaPreference({ action: 'dob', dob });
             if (seq !== aaDobSeq) return;
             if (r.report_id) { aaGoToReport(r.report_id); return; }
+            const language = $('lang').value;
+            if (language) {
+                const saved = await aaPreference({ action: 'save', dob, language });
+                if (seq !== aaDobSeq) return;
+                if (saved.report_id) { aaGoToReport(saved.report_id); return; }
+            }
             input.value = dob; aaSyncLanguageToolbar(); aaSaveDraft();
             dialog.close();
-            aaLanguagePopup(); // no report for this DOB: ask for the language in its own popup
-        } catch (err) { error.textContent = err.message; } finally { button.disabled = false; date.disabled = false; }
+            if (!$('lang').value) aaLanguagePopup();
+        } catch (err) { error.textContent = err.message; } finally { button.disabled = false; day.disabled = month.disabled = year.disabled = false; }
     };
     if (!dialog.open) dialog.showModal();
 }
@@ -1331,7 +1544,11 @@ function aaBindDob() {
         try {
             const r = await aaPreference({ action: 'dob', dob });
             if (seq !== aaDobSeq || input.value !== dob) return; // a newer change superseded this one
-            if (r.report_id) aaGoToReport(r.report_id);
+            if (r.report_id) { aaGoToReport(r.report_id); return; }
+            if ($('lang').value) {
+                const saved = await aaPreference({ action: 'save', dob, language: $('lang').value });
+                if (seq === aaDobSeq && input.value === dob && saved.report_id) aaGoToReport(saved.report_id);
+            }
         } catch (e) { if (seq === aaDobSeq) aaErrorPopup(e.message); }
     });
 }

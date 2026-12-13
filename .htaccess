@@ -1,8 +1,24 @@
+
+# ==========================================
+# DIRECTORY CONFIGURATION
+# ==========================================
+
 Options -Indexes -MultiViews
+
 DirectoryIndex index.php
 
 RewriteEngine On
-RewriteBase /aaradhanai.in/
+
+# ==========================================
+# AUTOMATIC BASE PATH
+# Supports localhost subfolder and live domain
+# ==========================================
+
+RewriteCond %{REQUEST_URI}::$1 ^(/.+/)(.*)::\2$
+RewriteRule ^(.*)$ - [E=AA_BASE:%1]
+
+RewriteCond %{ENV:AA_BASE} ^$
+RewriteRule ^ - [E=AA_BASE:/]
 
 # ==========================================
 # SECURITY
@@ -11,9 +27,15 @@ RewriteBase /aaradhanai.in/
 RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK)$ [NC]
 RewriteRule ^ - [F,L]
 
+# Protect sensitive directories
+
 RewriteRule ^(?:config|includes|database|workers|components)(?:/|$) - [F,L,NC]
 
+# Block hidden files and directories
+
 RewriteRule (^|/)\. - [F,L]
+
+# Block sensitive file extensions
 
 RewriteRule \.(sql|log|ini|env|bak|conf)$ - [F,L,NC]
 
@@ -21,108 +43,108 @@ RewriteRule \.(sql|log|ini|env|bak|conf)$ - [F,L,NC]
     Require all denied
 </FilesMatch>
 
-
 # ==========================================
-# COMING SOON ROUTES
-# ==========================================
-
-RewriteRule ^coming-soon/([a-z0-9][a-z0-9-]{0,149})/?$ coming-soon.php?slug=$1 [END]
-
-RewriteRule ^coming-soon/?$ coming-soon.php [END,QSD]
-
-
-# ==========================================
-# CLEAN COMING SOON PHP URL
+# EXCLUDE AJAX ENDPOINTS
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/coming-soon\.php[?\s]" [NC]
-RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
-RewriteRule ^coming-soon\.php$ /aaradhanai.in/coming-soon/%1 [R=302,L,NE,QSD]
-
-RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/coming-soon\.php[?\s]" [NC]
-RewriteRule ^coming-soon\.php$ /aaradhanai.in/coming-soon [R=302,L,NE,QSD]
-
+RewriteRule ^ajax(?:/|$) - [L,NC]
 
 # ==========================================
 # CLEAN HOME URL
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/index\.php[?\s]" [NC]
-RewriteRule ^index\.php$ /aaradhanai.in/ [R=302,L,NE]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*index\.php[?\s] [NC]
+RewriteRule ^index\.php$ %{ENV:AA_BASE} [R=302,L,NE]
 
+# ==========================================
+# CLEAN COMING SOON URL WITH SLUG
+# ==========================================
+
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*coming-soon\.php[?\s] [NC]
+RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
+RewriteRule ^coming-soon\.php$ %{ENV:AA_BASE}coming-soon/%1 [R=302,L,NE,QSD]
+
+# ==========================================
+# CLEAN COMING SOON URL WITHOUT SLUG
+# ==========================================
+
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*coming-soon\.php[?\s] [NC]
+RewriteCond %{QUERY_STRING} ^$
+RewriteRule ^coming-soon\.php$ %{ENV:AA_BASE}coming-soon [R=302,L,NE,QSD]
 
 # ==========================================
 # CLEAN START URL
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/start\.php[?\s]" [NC]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*start\.php[?\s] [NC]
 RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
-RewriteRule ^start\.php$ /aaradhanai.in/start/%1 [R=302,L,NE,QSD]
-
+RewriteRule ^start\.php$ %{ENV:AA_BASE}start/%1 [R=302,L,NE,QSD]
 
 # ==========================================
 # CLEAN PLAN URL
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/plan\.php[?\s]" [NC]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*plan\.php[?\s] [NC]
 RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
-RewriteRule ^plan\.php$ /aaradhanai.in/plan/%1 [R=302,L,NE,QSD]
+RewriteRule ^plan\.php$ %{ENV:AA_BASE}plan/%1 [R=302,L,NE,QSD]
 
+# ==========================================
+# CLEAN ADD-ON TOOL URL
+# ==========================================
+
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*adds-on\.php[?\s] [NC]
+RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
+RewriteRule ^adds-on\.php$ %{ENV:AA_BASE}adds-on/%1 [R=302,L,NE,QSD]
 
 # ==========================================
 # CLEAN REPORT URL WITH ID
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/report\.php[?\s]" [NC]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*report\.php[?\s] [NC]
 RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})&id=([0-9]+)$
-RewriteRule ^report\.php$ /aaradhanai.in/report/%1?id=%2 [R=302,L,NE]
+RewriteRule ^report\.php$ %{ENV:AA_BASE}report/%1?id=%2 [R=302,L,NE]
 
-RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/report\.php[?\s]" [NC]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*report\.php[?\s] [NC]
 RewriteCond %{QUERY_STRING} ^id=([0-9]+)&slug=([a-z0-9][a-z0-9-]{0,149})$
-RewriteRule ^report\.php$ /aaradhanai.in/report/%2?id=%1 [R=302,L,NE]
-
+RewriteRule ^report\.php$ %{ENV:AA_BASE}report/%2?id=%1 [R=302,L,NE]
 
 # ==========================================
 # CLEAN REPORT URL WITHOUT ID
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/report\.php[?\s]" [NC]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*report\.php[?\s] [NC]
 RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,149})$
-RewriteRule ^report\.php$ /aaradhanai.in/report/%1 [R=302,L,NE,QSD]
-
+RewriteRule ^report\.php$ %{ENV:AA_BASE}report/%1 [R=302,L,NE,QSD]
 
 # ==========================================
-# CLEAN PAGE URL
+# CLEAN CUSTOM PAGE URL
 # ==========================================
 
-RewriteCond %{REQUEST_METHOD} ^GET$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/page\.php[?\s]" [NC]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*page\.php[?\s] [NC]
 RewriteCond %{QUERY_STRING} ^slug=([a-z0-9][a-z0-9-]{0,199})$
-RewriteRule ^page\.php$ /aaradhanai.in/page/%1 [R=302,L,NE,QSD]
-
+RewriteRule ^page\.php$ %{ENV:AA_BASE}page/%1 [R=302,L,NE,QSD]
 
 # ==========================================
 # CLEAN ACCOUNT URL
 # ==========================================
 
 RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
-RewriteCond %{THE_REQUEST} "\s/+aaradhanai\.in/account\.php[?\s]" [NC]
-RewriteRule ^account\.php$ /aaradhanai.in/account [R=302,L,NE,QSD]
+RewriteCond %{THE_REQUEST} \s/+[^?\s]*account\.php[?\s] [NC]
+RewriteRule ^account\.php$ %{ENV:AA_BASE}account [R=302,L,NE,QSD]
 
 RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
 RewriteCond %{QUERY_STRING} !^$
-RewriteRule ^account/?$ /aaradhanai.in/account [R=302,L,NE,QSD]
-
-RewriteRule ^account/?$ account.php [END]
-
+RewriteRule ^account/?$ %{ENV:AA_BASE}account [R=302,L,NE,QSD]
 
 # ==========================================
 # EXISTING FILES AND DIRECTORIES
@@ -132,26 +154,56 @@ RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
+# ==========================================
+# COMING SOON ROUTES
+# ==========================================
+
+RewriteRule ^coming-soon/([a-z0-9][a-z0-9-]{0,149})/?$ %{ENV:AA_BASE}coming-soon.php?slug=$1 [END]
+
+RewriteRule ^coming-soon/?$ %{ENV:AA_BASE}coming-soon.php [END,QSD]
 
 # ==========================================
-# INTERNAL ROUTES
+# ACCOUNT ROUTE
 # ==========================================
 
-RewriteRule ^start/([a-z0-9][a-z0-9-]{0,149})/?$ start.php?slug=$1 [QSA,END]
+RewriteRule ^account/?$ %{ENV:AA_BASE}account.php [END]
 
-RewriteRule ^plan/([a-z0-9][a-z0-9-]{0,149})/?$ plan.php?slug=$1 [QSA,END]
+# ==========================================
+# START PREDICTION ROUTE
+# ==========================================
 
-RewriteRule ^report/([a-z0-9][a-z0-9-]{0,149})/?$ report.php?slug=$1 [QSA,END]
+RewriteRule ^start/([a-z0-9][a-z0-9-]{0,149})/?$ %{ENV:AA_BASE}start.php?slug=$1 [END]
 
-RewriteRule ^page/([a-z0-9][a-z0-9-]{0,199})/?$ page.php?slug=$1 [QSA,END]
+# ==========================================
+# PREDICTION PLAN ROUTE
+# ==========================================
 
+RewriteRule ^plan/([a-z0-9][a-z0-9-]{0,149})/?$ %{ENV:AA_BASE}plan.php?slug=$1 [END]
+
+# ==========================================
+# ADD-ON TOOL ROUTE
+# ==========================================
+
+RewriteRule ^adds-on/([a-z0-9][a-z0-9-]{0,149})/?$ %{ENV:AA_BASE}adds-on.php?slug=$1 [END]
+
+# ==========================================
+# REPORT ROUTE
+# ==========================================
+
+RewriteRule ^report/([a-z0-9][a-z0-9-]{0,149})/?$ %{ENV:AA_BASE}report.php?slug=$1 [QSA,END]
+
+# ==========================================
+# CUSTOM PAGE ROUTE
+# ==========================================
+
+RewriteRule ^page/([a-z0-9][a-z0-9-]{0,199})/?$ %{ENV:AA_BASE}page.php?slug=$1 [END]
 
 # ==========================================
 # SHORT PREDICTION SLUG
 # ==========================================
 
-RewriteRule ^([a-z0-9][a-z0-9-]{0,149})/?$ /aaradhanai.in/plan/$1 [R=302,L,NE]
-
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$ [NC]
+RewriteRule ^([a-z0-9][a-z0-9-]{0,149})/?$ %{ENV:AA_BASE}plan/$1 [R=302,L,NE]
 
 # ==========================================
 # SECURITY HEADERS

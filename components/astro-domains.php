@@ -78,6 +78,8 @@ function getAstroDomains(
                 name,
                 slug,
                 short_description,
+                actual_price,
+                is_free,
                 main_image,
                 additional_images,
                 status,
@@ -349,13 +351,13 @@ function getAstroDomainHtml(array $domain): string
 
         <div class="aa-astro-content">
 
-            <h3 class="aa-astro-title">
+            <div class="aa-price-row"><h3 class="aa-astro-title">
 
                 <a href="<?= h($url) ?>">
                     <?= h($domain['name']) ?>
                 </a>
 
-            </h3>
+            </h3><?php if (!$upcoming && isset($domain['actual_price'])): ?><span class="aa-card-price"><?= h((int)($domain['is_free'] ?? 0) === 1 ? 'Free' : '₹' . rtrim(rtrim(number_format((float)$domain['actual_price'], 2, '.', ','), '0'), '.')) ?></span><?php endif; ?></div>
 
             <p class="aa-astro-description">
 
@@ -862,6 +864,25 @@ function astroDomainStyles(): void
         .aa-astro-image-link img.aa-changing {
             opacity: .35;
         }
+
+        /* Compact cards on larger screens; mobile remains unchanged. */
+        @media (min-width: 1024px) {
+            .aa-astro-card {
+                width: 100%;
+                max-width: 480px !important;
+                margin-inline: auto;
+                justify-self: center;
+            }
+        }
+        @media (min-width: 761px) and (max-width: 1023px) {
+            .aa-astro-card {
+                width: 100%;
+                max-width: 440px !important;
+                margin-inline: auto;
+                justify-self: center;
+            }
+        }
+        .aa-price-row{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}.aa-price-row .aa-astro-title{min-width:0;flex:1}.aa-card-price{flex:none;border-radius:999px;padding:6px 12px;background:var(--aa-secondary);color:var(--aa-heading);font-weight:700;font-size:14px}.aa-astro-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.aa-astro-grid .aa-astro-card{max-width:none!important;width:100%}.aa-astro-art{aspect-ratio:16/9;margin:12px 12px 0;border-radius:12px}.aa-astro-art img{padding:0;object-fit:contain}.aa-astro-content{flex:1}.aa-astro-action .aa-astro-button{width:100%;justify-content:center}.aa-astro-image-link{position:relative}.aa-astro-image-link .aa-gallery-next{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .55s ease}.aa-astro-image-link .aa-gallery-next.is-visible{opacity:1}.aa-astro-description{display:block;-webkit-line-clamp:unset;overflow:visible}.aa-astro-card{transition:transform .35s ease,box-shadow .35s ease}.aa-astro-card:hover{transform:none}@media(hover:hover) and (prefers-reduced-motion:no-preference){.aa-astro-card:hover{transform:perspective(1000px) translateY(-4px) rotateX(1deg)}}@media(max-width:760px){.aa-astro-grid{grid-template-columns:minmax(0,1fr);gap:16px}.aa-astro-grid .aa-astro-card{max-width:none!important}.aa-astro-art img{padding:0}.aa-astro-title{font-size:19px}.aa-astro-description{font-size:14px}.aa-astro-content{padding:16px}.aa-astro-art{margin:10px 10px 0}}@media(prefers-reduced-motion:reduce){.aa-astro-card,.aa-astro-art img{transition:none!important;transform:none!important}}
     </style>
     <script>
         (() => {
@@ -906,13 +927,17 @@ function astroDomainStyles(): void
                         const next = (index + 1) % images.length;
                         const preload = new Image();
                         preload.onload = () => {
-                            img.classList.add('aa-changing');
+                            const overlay = preload;
+                            overlay.className = 'aa-gallery-next';
+                            overlay.alt = '';
+                            overlay.setAttribute('aria-hidden','true');
+                            link.appendChild(overlay);
+                            requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add('is-visible')));
                             setTimeout(() => {
                                 img.src = images[next];
-                                index = next;
-                                img.classList.remove('aa-changing');
-                                busy = false;
-                            }, 180);
+                                const finish = () => { overlay.remove(); index = next; busy = false; };
+                                if (img.decode) img.decode().then(finish, finish); else finish();
+                            }, 600);
                         };
                         preload.onerror = () => {
                             index = next;
@@ -930,4 +955,40 @@ function astroDomainStyles(): void
     </script>
 
 <?php
+}
+
+
+function getAstroInterconnectHtml(int $domainId): string
+{
+    global $db;
+    try {
+        $stmt = $db->prepare('SELECT config_json FROM astro_domain_interconnect WHERE domain_id = ?');
+        $stmt->execute([$domainId]);
+        $config = json_decode((string)$stmt->fetchColumn(), true);
+        if (!is_array($config) || !is_array($config['domain_ids'] ?? null)) return '';
+        $ids = array_values(array_unique(array_filter($config['domain_ids'], static fn($id) => is_int($id) && $id > 0 && $id !== $domainId)));
+        $ids = array_slice($ids, 0, 200);
+        if (!$ids) return '';
+        $available = [];
+        foreach (getAstroDomains() as $domain) $available[(int)$domain['id']] = $domain;
+        $cards = '';
+        foreach ($ids as $id) if (isset($available[$id])) $cards .= getAstroDomainHtml($available[$id]);
+        if ($cards === '') return '';
+        $heading = is_string($config['heading'] ?? null) ? $config['heading'] : '';
+        $subheading = is_string($config['subheading'] ?? null) ? $config['subheading'] : '';
+        ob_start(); ?>
+        <section class="aa-astro-section aa-interconnect noprint" id="related-predictions" aria-label="Related predictions">
+            <div class="aa-interconnect-inner">
+                <div class="aa-astro-section-heading">
+                    <?php if ($heading !== ''): ?><h2><?= h($heading) ?></h2><?php endif; ?>
+                    <?php if ($subheading !== ''): ?><p><?= h($subheading) ?></p><?php endif; ?>
+                </div>
+                <div class="aa-astro-grid"><?= $cards ?></div>
+            </div>
+        </section>
+        <?php return ob_get_clean();
+    } catch (Throwable $e) {
+        error_log('Related Astro Domains unavailable: ' . get_class($e));
+        return '';
+    }
 }

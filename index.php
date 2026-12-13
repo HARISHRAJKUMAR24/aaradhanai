@@ -4,6 +4,7 @@ require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/functions.php';
 require_once __DIR__ . '/config/customer-auth.php';
 require_once __DIR__ . '/components/astro-domains.php';
+require_once __DIR__ . '/components/addon-tools.php';
 $customer = caUser($db);
 $siteName = trim((string) getSiteSetting('site_name', '')) ?: 'Astrology';
 $rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 AND publish_status='published' ORDER BY id DESC")->fetchAll();
@@ -15,7 +16,7 @@ astroDomainStyles();
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title><?= h($siteName) ?> | Astrology services</title>
+    <?php $aaSeoPage = ['kind'=>'site','title'=>$siteName . ' | Astrology services','description'=>'Explore traditional Vedic astrology predictions and free astrology tools.']; require __DIR__ . '/includes/seo-header.php'; unset($aaSeoPage); ?>
     <link rel="icon" href="<?= h(customerFavicon()) ?>">
     <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/style.css">
     <style>
@@ -199,7 +200,7 @@ astroDomainStyles();
         /* ===== LAYOUT ===== */
         .wrap {
             width: min(1160px, 94%);
-            margin: 28px auto 60px;
+            margin: 28px auto 18px;
         }
 
         .eyebrow {
@@ -603,6 +604,7 @@ astroDomainStyles();
 
         
     </style>
+<?php addonToolStyles(); ?>
 </head>
 
 <body>
@@ -649,6 +651,17 @@ astroDomainStyles();
     </div>
 
 </section>
+    <section class="at-directory-section" id="addon-tools">
+        <h2>Explore Our Astrology Tools</h2>
+        
+        <div class="at-grid">
+            <?php foreach (getAddonTools() as $tool) echo getAddonToolHtml($tool); ?>
+        </div>
+    </section>
+    <section class="at-directory-section" id="addon-directory" style="padding-bottom:0;min-height:0">
+        <h2>All Astrology Tools</h2>
+        <?= getAddonToolsList(getAddonTools()) ?>
+    </section>
     </main>
 
     <?php require __DIR__ . '/includes/footer.php'; ?>
@@ -680,6 +693,7 @@ astroDomainStyles();
         })();
     </script>
 
+<script src="<?= h(rtrim(SITE_URL, '/')) ?>/assets/js/utm-tracking.js"></script>
 </body>
 
 </html>

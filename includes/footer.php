@@ -130,4 +130,5 @@ $aaFooterMobile = trim((string)getSiteSetting('mobile_number', ''));
     <div class="aa-foot-bottom"><span>© <?= date('Y') ?> <?= h($aaFooterName) ?>. All rights reserved.</span><span>Traditional interpretations, not a guarantee of future events.</span></div>
 </footer>
 
-<script src="<?= SITE_URL ?>/assets/js/utm-tracking.js?v=<?= filemtime($_SERVER['DOCUMENT_ROOT'] . parse_url(SITE_URL, PHP_URL_PATH) . '/assets/js/utm-tracking.js') ?>" defer></script>
+
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/utm-tracking.js?v=<?= $utmVersion ?>" defer></script>

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/config.php';
-require_once ADMIN_ROOT_PATH . '/includes/website-builder-core.php';
+require_once __DIR__ . '/../includes/website-builder-core.php';
 
 /**
  * Loads and caches all active sections, CSS, and live DB data once per request.

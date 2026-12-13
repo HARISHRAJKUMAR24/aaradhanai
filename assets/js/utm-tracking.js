@@ -6,7 +6,7 @@
     // Prevent duplicate script initialization.
     if (window.AA_UTM_INITIALIZED) return;
 
-    window.AA_UTM_INITIALIZED = true;
+    
 
     const script = document.currentScript;
 
@@ -17,7 +17,12 @@
 
     const endpoint = SITE_URL + '/ajax/utm-tracking.php';
 
-    const DEBUG = false;
+    const DEBUG = sessionStorageSafeDebug();
+
+    function sessionStorageSafeDebug() {
+        try { return sessionStorage.getItem('aa_utm_debug') === 'yes'; }
+        catch (e) { return false; }
+    }
 
     const VISITOR_KEY = 'aa_utm_visitor';
     const CAMPAIGN_KEY = 'aa_utm_campaign';
@@ -39,9 +44,9 @@
     // DEBUG
     // ======================================
 
-    function log() {}
+    function log(...args) { if (DEBUG) console.log("[AA UTM]", ...args); }
 
-    function error() {}
+    function error(...args) { if (DEBUG) console.error("[AA UTM]", ...args); }
 
     // ======================================
     // STORAGE
@@ -161,6 +166,7 @@
     }
 
     if (!getUrl(endpoint)) return;
+    window.AA_UTM_INITIALIZED = true;
 
     // ======================================
     // VISITOR ID
@@ -289,7 +295,7 @@
             'coming-soon',
             'coming_soon',
             'upcoming',
-            'astro-domain'
+            'astro-domain', 'adds-on'
         ];
 
         for (let i = 0; i < parts.length - 1; i++) {
@@ -371,7 +377,7 @@
 
             'contact': 'Contact Page',
 
-            'about': 'About Page'
+            'about': 'About Page', 'adds-on': 'Add-on Tool Page'
         };
 
         return pages[route] ||
@@ -616,7 +622,7 @@
 
         const body = JSON.stringify(payload);
 
-        log('Sending single request:', payload);
+        log('Sending tracking request:', payload.event_name);
 
         try {
 
@@ -654,7 +660,8 @@
 
                 return {
                     success: false,
-                    message: 'Invalid JSON response'
+                    status: response.status,
+                     message: 'Invalid JSON response'
                 };
             }
 
@@ -667,7 +674,7 @@
                 return result;
             }
 
-            error('DATABASE SAVE FAILED', result);
+            error('DATABASE SAVE FAILED', response.status);
 
             return {
 
@@ -864,7 +871,7 @@
 
                 status: getStatus(event),
 
-                section: element.classList.contains('aa-astro-button')
+                section: event.startsWith('addon_') ? 'addon_tools' : element.classList.contains('aa-astro-button')
 
                     ? 'astro_services'
 
@@ -883,9 +890,19 @@
     // MANUAL TEST
     // ======================================
 
+    window.aaUtmStatus = function () {
+        return {
+            initialized: window.AA_UTM_INITIALIZED === true,
+            consent: allowed(),
+            endpoint: endpoint,
+            trackingButtons: document.querySelectorAll('.utm_tracking').length,
+            debug: DEBUG
+        };
+    };
+
     window.utm_tracking_test = function () {
 
-        if (!DEBUG) return;
+        
 
         return window.utm_tracking(
 

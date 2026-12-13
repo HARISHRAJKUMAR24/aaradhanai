@@ -578,6 +578,8 @@ try {
 
     $domainId = null;
     $domainName = '';
+    $addonId = null;
+    $isAddon = strpos($event, 'addon_') === 0 && ($details['section'] ?? '') === 'addon_tools';
 
     if (
         $slug !== '' &&
@@ -586,10 +588,7 @@ try {
 
         $stmt = $db->prepare(
 
-            "SELECT id, slug, name
-             FROM astro_domains
-             WHERE slug = ?
-             LIMIT 1"
+            $isAddon ? "SELECT id, slug, name FROM addon_tools WHERE slug = ? LIMIT 1" : "SELECT id, slug, name FROM astro_domains WHERE slug = ? LIMIT 1"
         );
 
         $stmt->execute([$slug]);
@@ -598,7 +597,8 @@ try {
 
         if ($domain) {
 
-            $domainId = (int)$domain['id'];
+            if ($isAddon) $addonId = (int)$domain['id'];
+            else $domainId = (int)$domain['id'];
 
             $domainName = utmText(
                 $domain['name']
@@ -638,6 +638,8 @@ try {
         ),
 
         'domain_id' => $domainId,
+        'addon_tool_id' => $addonId,
+        'module' => $isAddon ? 'addon_tools' : 'astro_domains',
 
         'domain' => $slug,
 

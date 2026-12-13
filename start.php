@@ -2,6 +2,7 @@
 require_once __DIR__ . '/config/autoload.php';
 require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/customer-auth.php';
+require_once __DIR__ . '/components/astro-domains.php';
 $slug = is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '';
 $d = customerFindAstroDomain($db, $slug);
 if (!$d) {
@@ -16,6 +17,9 @@ if (caUser($db)) {
 }
 $_SESSION['ca_nonce'] ??= bin2hex(random_bytes(32));
 $error = '';
+$mobileError = '';
+$oldMobile = '';
+$oldCode = '91';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (!is_string($_POST['csrf'] ?? null) || !hash_equals($_SESSION['astro_customer_csrf'], $_POST['csrf'])) throw new RuntimeException('Invalid request');
@@ -37,10 +41,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $mobile = $_POST['mobile'] ?? '';
             $code = $_POST['country_code'] ?? '';
-            if (!is_string($code) || !preg_match('/^[1-9][0-9]{0,2}$/D', $code)) throw new RuntimeException('Invalid country code');
-            if (!is_string($mobile) || !preg_match('/^[0-9]{4,11}$/D', trim($mobile)) || strlen($code . trim($mobile)) > 15 || ($code === '91' && !preg_match('/^[6-9][0-9]{9}$/D', trim($mobile)))) throw new RuntimeException('Invalid mobile');
+            $oldMobile = is_string($mobile) ? substr(trim($mobile), 0, 30) : '';
+            $oldCode = is_string($code) ? substr($code, 0, 3) : '91';
+            if (!is_string($code) || !preg_match('/^[1-9][0-9]{0,2}$/D', $code)) {
+                $mobileError = 'Please select a valid country code.';
+                throw new RuntimeException('Invalid country code');
+            }
+            if (!is_string($mobile) || !preg_match('/^[0-9]{4,14}$/D', trim($mobile)) || strlen($code . trim($mobile)) > 15 || ($code === '91' && !preg_match('/^[6-9][0-9]{9}$/D', trim($mobile)))) {
+                $mobileError = $code === '91'
+                    ? 'Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.'
+                    : 'Please enter a valid mobile number for the selected country.';
+                throw new RuntimeException('Invalid mobile');
+            }
             $hits = array_filter($_SESSION['ca_mobile_hits'] ?? [], static fn($t) => is_int($t) && $t > time() - 3600);
-            if (count($hits) >= 5) throw new RuntimeException('Registration limit');
+            if (count($hits) >= 5) {
+                $mobileError = 'Too many attempts. Please try again later.';
+                throw new RuntimeException('Registration limit');
+            }
             $hits[] = time();
             $_SESSION['ca_mobile_hits'] = $hits;
             $db->beginTransaction();
@@ -78,20 +95,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     } catch (Throwable $e) {
         error_log('Customer entry failed: ' . get_class($e));
-        $error = 'Unable to sign in. Please try again.';
+        if ($mobileError === '') {
+            $error = 'Unable to sign in. Please try again.';
+        }
     }
 }
 $_SESSION['ca_nonce'] ??= bin2hex(random_bytes(32));
 $site = (string)getSiteSetting('site_name', 'AARADHANAI');
 // Random suggestions: exclude the selected service.
-$suggestions = [];
-try {
-    $stmt = $db->prepare("SELECT name, slug, short_description, main_image FROM astro_domains WHERE status = 1 AND publish_status = 'published' AND slug <> :slug ORDER BY RAND() LIMIT 4");
-    $stmt->execute(['slug' => $d['slug']]);
-    $suggestions = $stmt->fetchAll(PDO::FETCH_ASSOC);
-} catch (PDOException $e) {
-    error_log('Astro suggestions unavailable');
-}
+$suggestions = getAstroDomains('available', 4, $d['slug'], true);
 
 ?>
 <!doctype html>
@@ -100,7 +112,7 @@ try {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title><?= h($d['name']) ?> | <?= h($site) ?></title>
+    <?php $aaSeoPage = ['kind'=>'domain','row'=>$d,'title'=>$d['name'] . ' | ' . $site]; require __DIR__ . '/includes/seo-header.php'; unset($aaSeoPage); ?>
     <link rel="icon" href="<?= h(customerFavicon()) ?>">
     <style>
         * {
@@ -807,6 +819,7 @@ try {
         }
     </style>
     <?php websiteThemeStyles(); ?>
+    <?php astroDomainStyles(); ?>
     <style>
         :root {
             --wine: var(--aa-primary);
@@ -937,6 +950,8 @@ try {
         .suggest-card:hover {
             box-shadow: 0 20px 35px color-mix(in srgb, var(--aa-primary) 15%, transparent)
         }
+        .aa-entry .mobile-error { color: #b42318 !important; font-size: 12px; margin: 7px 0 0; line-height: 1.5; }
+        .aa-entry .phone:has(input[aria-invalid="true"]) { border-color: #dc2626; }
     </style>
 </head>
 
@@ -955,10 +970,11 @@ try {
             <h1><?= h($d['name']) ?></h1>
             <p class="description"><?= h(($d['description'] ?? '') ?: ($d['short_description'] ?? '')) ?></p>
             <div class="card"><?php if ($error): ?><p class="error" role="alert"><?= h($error) ?></p><?php endif; ?><h2>Begin your personal report</h2>
-               <form method="post" id="mobileLoginForm" class="utm_mobile_tracking"><input type="hidden" name="csrf" value="<?= h($_SESSION['astro_customer_csrf']) ?>"><input type="hidden" name="action" value="mobile"><label for="mobile">Enter your mobile number</label>
+                <form method="post" id="mobileLoginForm" class="utm_mobile_tracking"><input type="hidden" name="csrf" value="<?= h($_SESSION['astro_customer_csrf']) ?>"><input type="hidden" name="action" value="mobile"><label for="mobile">Enter your mobile number</label>
                     <div class="phone"><select id="country" aria-label="Country calling code">
                             <option value="91">India +91</option>
-                        </select><input id="code" name="country_code" type="hidden" value="91"><input id="mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" pattern="[0-9]{4,11}" maxlength="11" placeholder="Mobile number" required></div>
+                        </select><input id="code" name="country_code" type="hidden" value="91"><input id="mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="Mobile number" value="<?= h($oldMobile) ?>" aria-describedby="mobileError" aria-invalid="<?= $mobileError !== '' ? 'true' : 'false' ?>"></div>
+                    <p id="mobileError" class="mobile-error" role="alert" <?= $mobileError === '' ? 'hidden' : '' ?>><?= h($mobileError) ?></p>
                     <button class="cta" type="submit">Continue to prediction &rarr;</button>
                 </form>
                 <div class="divider">OR CONTINUE WITH</div>
@@ -978,15 +994,9 @@ try {
                 </div>
                 <a class="suggest-all" href="<?= h(rtrim(SITE_URL, '/') . '/#services') ?>">View all services &rarr;</a>
             </div>
-            <div class="suggest-grid">
+            <div class="aa-astro-grid">
                 <?php foreach ($suggestions as $item): ?>
-                    <a class="suggest-card utm_tracking" href="<?= h(rtrim(SITE_URL, '/') . '/start/' . rawurlencode($item['slug'])) ?>">
-                        <div class="suggest-art"><img loading="lazy" decoding="async" src="<?= h(!empty($item['main_image']) ? rtrim(ADMIN_URL, '/') . '/' . ltrim($item['main_image'], '/') : customerLogo()) ?>" alt=""></div>
-                        <div class="suggest-copy">
-                            <h3><?= h($item['name']) ?></h3>
-                            <p><?= h($item['short_description'] ?? '') ?></p><span class="suggest-link">Explore prediction &rarr;</span>
-                        </div>
-                    </a>
+                    <?= getAstroDomainHtml($item) ?>
                 <?php endforeach; ?>
             </div>
         </section>
@@ -1283,13 +1293,30 @@ try {
                 const o = document.createElement('option');
                 o.value = dial;
                 o.textContent = name + ' +' + dial;
-                if (name === 'India') o.selected = true;
+                if (dial === <?= json_encode($oldCode, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?> && (name === 'India' || dial !== '91')) o.selected = true;
                 sel.append(o)
             }
             sel.addEventListener('change', () => {
                 code.value = sel.value
             });
             code.value = sel.value;
+            const mobile = document.getElementById('mobile');
+            const error = document.getElementById('mobileError');
+            const form = document.getElementById('mobileLoginForm');
+            function validate() {
+                const value = mobile.value.trim();
+                const india = sel.value === '91';
+                const valid = india ? /^[6-9][0-9]{9}$/.test(value) : /^[0-9]{4,14}$/.test(value) && (sel.value.length + value.length <= 15);
+                error.textContent = valid ? '' : !value ? 'Please enter your mobile number.' : india ? 'Please enter a valid 10-digit mobile number.' : 'Please enter a valid mobile number for the selected country.';
+                error.hidden = valid;
+                mobile.setAttribute('aria-invalid', String(!valid));
+                return valid;
+            }
+            form.addEventListener('submit', event => {
+                if (!validate()) { event.preventDefault(); event.stopImmediatePropagation(); mobile.focus(); }
+            }, true);
+            mobile.addEventListener('input', () => { if (!error.hidden) validate(); });
+            sel.addEventListener('change', () => { if (mobile.value || !error.hidden) validate(); });
         })();
     </script>
 </body>

@@ -1,4 +1,11 @@
-/* Prediction page only. Edit this file independently of homepage and AI engine. */
+/* =========================================================
+   AARADHANAI — ROYAL VEDIC HOROSCOPE
+   Premium responsive prediction report
+   Visual styling only
+   ========================================================= */
+
+/* Existing prediction input layout */
+
 .birth-layout {
     grid-template-columns: minmax(0, 1fr);
     max-width: 780px;
@@ -23,7 +30,10 @@
     background: #fffdf8;
 }
 
-/* Worldwide City Autocomplete Dropdown */
+/* =========================================================
+   WORLDWIDE CITY AUTOCOMPLETE
+   ========================================================= */
+
 .loc-wrap {
     position: relative;
     width: 100%;
@@ -52,7 +62,7 @@
     background: #fffdf8;
     border: 1px solid #c7a46b;
     border-radius: 10px;
-    box-shadow: 0 12px 28px rgba(48, 30, 16, 0.14);
+    box-shadow: 0 12px 28px rgba(48, 30, 16, .14);
     max-height: 260px;
     overflow-y: auto;
     z-index: 1000;
@@ -62,7 +72,7 @@
     padding: 11px 14px;
     border-bottom: 1px solid #f0e4d0;
     cursor: pointer;
-    transition: background 0.15s ease;
+    transition: background .15s ease;
 }
 
 .loc-item:last-child {
@@ -94,142 +104,647 @@
     text-align: center;
 }
 
+/* =========================================================
+   REPORT DESIGN VARIABLES
+   ========================================================= */
+
+#report {
+    --rp-primary: #50151f;
+    --rp-dark: #290910;
+    --rp-gold: #c69a48;
+    --rp-gold-light: #f5d99e;
+    --rp-border: #e4d3b6;
+    --rp-paper: #fffdf8;
+    --rp-cream: #fbf5e8;
+    --rp-text: #30231e;
+    --rp-muted: #796858;
+
+    --rp-font: "Noto Sans Tamil",
+               "Noto Sans Malayalam",
+               "Noto Sans",
+               Arial,
+               sans-serif;
+
+    width: 100%;
+    max-width: 1000px;
+    min-width: 0;
+
+    margin: 28px auto;
+    padding: clamp(12px, 3vw, 32px);
+
+    background: var(--rp-paper);
+    border: 1px solid var(--rp-border);
+    border-radius: 18px;
+
+    box-shadow:
+        0 12px 40px rgba(65, 35, 18, .07),
+        0 2px 5px rgba(65, 35, 18, .03);
+
+    font-family: var(--rp-font);
+    color: var(--rp-text);
+    line-height: 1.8;
+    box-sizing: border-box;
+}
+
+#report *,
+#report *::before,
+#report *::after {
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   REPORT TOP TOOLBAR
+   ========================================================= */
+
 .report-toolbar {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
     flex-wrap: wrap;
-    color: #79552b;
-    font-size: 12px;
-    letter-spacing: 1px;
-    margin: 20px 0;
+
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 8px 0;
+
+    color: #87602c;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .7px;
 }
 
 .report-toolbar a {
-    color: inherit;
-    letter-spacing: 0;
-}
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
-#report {
-    max-width: 1000px;
-    margin: 32px auto;
-    background: #fffdf8;
-    border: 1px solid #d9c5a3;
-    padding: clamp(12px, 4vw, 42px);
-    box-shadow: 0 8px 30px #49321f0d;
-}
+    padding: 7px 12px;
 
-.cover {
-    position: relative;
-    background: #fff9ec;
-    border: 5px double #b98e49;
-    border-radius: 0;
-    color: #55242b;
-    padding: 48px 20px;
-    margin-bottom: 32px;
-}
+    background: #f8efe0;
+    color: #50151f;
+    border: 1px solid #e4d3b6;
+    border-radius: 8px;
 
-.cover h1,
-.cover #cvn,
-.cover .note {
-    color: #55242b !important;
-}
-
-.report-kicker {
     font-size: 11px;
-    letter-spacing: 3px;
-    color: #87602c;
-    margin-bottom: 24px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-decoration: none;
+
+    transition:
+        background .2s ease,
+        border-color .2s ease;
 }
 
-.report-logo {
-    width: 88px;
-    height: 88px;
+.report-toolbar a:hover {
+    background: #f0dfbd;
+    border-color: #c69a48;
 }
 
-.cover h1 {
-    font-family: Georgia, serif;
-    font-size: 34px;
-    letter-spacing: 3px;
+/* =========================================================
+   PREMIUM ROYAL VEDIC COVER
+   ========================================================= */
+
+#report .cover {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    min-height: 420px;
+
+    margin: 0 0 32px;
+    padding: clamp(30px, 6vw, 65px)
+             clamp(18px, 4vw, 40px);
+
+    background:
+        radial-gradient(
+            ellipse at 50% 0%,
+            rgba(223, 175, 85, .20),
+            transparent 55%
+        ),
+        radial-gradient(
+            ellipse at 100% 100%,
+            rgba(179, 76, 46, .15),
+            transparent 55%
+        ),
+        linear-gradient(
+            145deg,
+            #681e29 0%,
+            #50151f 45%,
+            #290910 100%
+        ) !important;
+
+    color: #ffffff !important;
+    border: 1px solid #c69a48;
+    border-radius: 14px;
+
+    text-align: center;
+
+    box-shadow:
+        0 10px 24px rgba(65, 15, 24, .15),
+        inset 0 0 35px rgba(0, 0, 0, .10);
 }
 
-.cover #cvn {
-    font-family: Georgia, serif;
+/* Inner ornamental gold frame */
+
+#report .cover::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+
+    border: 1px solid rgba(245, 217, 158, .65);
+    border-radius: 8px;
+
+    pointer-events: none;
+    z-index: -1;
 }
 
-.technical {
-    border: 0;
+/* Decorative celestial orbit */
+
+#report .cover::after {
+    content: "";
+    position: absolute;
+
+    width: 440px;
+    height: 440px;
+
+    top: -235px;
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    border: 1px solid rgba(245, 217, 158, .12);
+    border-radius: 50%;
+
+    background:
+        repeating-conic-gradient(
+            from 0deg,
+            rgba(245, 217, 158, .08) 0deg 1deg,
+            transparent 1deg 30deg
+        );
+
+    box-shadow:
+        0 0 0 20px rgba(245, 217, 158, .025),
+        0 0 0 42px rgba(245, 217, 158, .035),
+        inset 0 0 0 30px rgba(245, 217, 158, .025);
+
+    pointer-events: none;
+    z-index: -1;
+}
+
+#report .cover > * {
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Traditional Vedic Astrology label */
+
+#report .cover .report-kicker {
+    display: block;
+
+    color: #f5d99e !important;
+
+    font-family: var(--rp-font);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.8;
+    letter-spacing: 2.5px;
+
+    margin: 0 0 22px;
+    text-align: center;
+}
+
+/* Existing dynamic website logo */
+
+#report .cover .report-logo {
+    display: block;
+
+    width: clamp(82px, 15vw, 118px);
+    height: clamp(82px, 15vw, 118px);
+
+    object-fit: contain;
+    margin: 0 auto 20px;
+
+    filter: drop-shadow(
+        0 5px 14px rgba(218, 172, 82, .22)
+    );
+}
+
+/* AARADHANAI brand heading */
+
+#report .cover h1 {
+    margin: 0 0 12px;
+
+    font-family: Georgia, var(--rp-font);
+    font-size: clamp(23px, 4.5vw, 42px);
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 2px;
+
+    color: #ffe3a6 !important;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .20);
+
+    opacity: 1 !important;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* Domain title from existing database */
+
+#report .cover .note {
+    display: block;
+
+    margin: 8px auto 18px;
+
+    font-family: var(--rp-font);
+    font-size: clamp(13px, 2.5vw, 18px);
+    font-weight: 500;
+    line-height: 1.8;
+
+    color: #f8e7c8 !important;
+    opacity: 1 !important;
+
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* Customer name from existing report data */
+
+#report .cover #cvn {
+    display: block;
+    width: 100%;
+
+    margin: 16px auto 0;
+    padding-top: 22px;
+
+    font-family: var(--rp-font);
+    font-size: clamp(22px, 4vw, 34px);
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: .2px;
+
+    color: #ffffff !important;
+    opacity: 1 !important;
+
+    text-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    border-top: 1px solid rgba(245, 217, 158, .35);
+}
+
+/* Gold ornament above customer name */
+
+#report .cover #cvn::before {
+    content: "";
+    position: absolute;
+
+    width: 9px;
+    height: 9px;
+
+    top: -5px;
+    left: calc(50% - 4px);
+
+    background: #f5d99e;
+    transform: rotate(45deg);
+}
+
+/* Fix nested DB-generated cover text colors */
+
+#report .cover h1 *,
+#report .cover #cvn *,
+#report .cover .note *,
+#report .cover .report-kicker * {
+    color: inherit !important;
+    opacity: 1 !important;
+}
+
+/* =========================================================
+   REPORT SECTION HEADINGS
+   ========================================================= */
+
+#report .technical {
+    width: 100%;
+    min-width: 0;
+
     padding: 0;
+    margin: 0;
+
     background: transparent;
-}
-
-.report-section-title {
-    font-family: Georgia, serif;
-    color: #55242b;
-    border-bottom: 2px solid #b98e49;
-    padding-bottom: 12px;
-}
-
-.technical .panel,
-.pred {
-    border: 1px solid #dfcfb6;
-    border-radius: 0;
+    border: 0;
     box-shadow: none;
+}
+
+#report .report-section-title {
+    position: relative;
+
+    margin: 28px 0 20px;
+    padding: 0 0 15px;
+
+    font-family: var(--rp-font);
+    font-size: clamp(19px, 3vw, 26px);
+    font-weight: 700;
+    line-height: 1.6;
+
+    color: var(--rp-primary) !important;
+    border-bottom: 1px solid var(--rp-border);
+
+    overflow-wrap: anywhere;
+}
+
+#report .report-section-title::after {
+    content: "";
+    position: absolute;
+
+    bottom: -1px;
+    left: 0;
+
+    width: 65px;
+    height: 3px;
+
+    background: linear-gradient(
+        90deg,
+        #a67530,
+        #e3be78
+    );
+
+    border-radius: 4px;
+}
+
+/* =========================================================
+   TECHNICAL AND PREDICTION PANELS
+   ========================================================= */
+
+#report .technical .panel,
+#report .pred {
+    position: relative;
+
+    width: 100%;
+    min-width: 0;
+
+    margin: 0 0 20px;
+    padding: clamp(14px, 3vw, 25px);
+
     background: #fffefa;
-    padding: clamp(12px, 3vw, 26px);
+    border: 1px solid var(--rp-border);
+    border-radius: 12px;
+
+    box-shadow: 0 3px 12px rgba(70, 40, 20, .035);
 }
 
-.technical .panel h2,
-.pred h2 {
-    color: #55242b;
-    font-family: Georgia, "Noto Serif Tamil", serif;
-    font-size: 22px;
-    border-bottom: 1px solid #c7a46b;
-    padding-bottom: 12px;
+#report .technical .panel h2,
+#report .pred h2 {
+    margin: 0 0 18px;
+    padding: 0 0 13px;
+
+    font-family: var(--rp-font);
+    font-size: clamp(17px, 2.7vw, 22px);
+    font-weight: 700;
+    line-height: 1.7;
+
+    color: var(--rp-primary) !important;
+
+    border-bottom: 1px solid var(--rp-border);
+
+    overflow-wrap: anywhere;
 }
 
-#preds {
+/* Prediction chapter numbering */
+
+#report #preds {
     counter-reset: topic;
+    min-width: 0;
 }
 
-.pred h2:before {
+#report .pred h2::before {
     counter-increment: topic;
-    content: counter(topic, decimal-leading-zero) "  ";
-    color: #98713b;
-    font: 600 13px system-ui;
+    content: counter(topic, decimal-leading-zero);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 32px;
+    height: 32px;
+
+    margin-right: 10px;
+    padding: 0 7px;
+
+    background: linear-gradient(
+        145deg,
+        #f9e9c6,
+        #e9c580
+    );
+
+    color: #704417;
+    border: 1px solid #e0bd7d;
+    border-radius: 8px;
+
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+
+    vertical-align: middle;
 }
 
-.pt {
+/* =========================================================
+   AI-GENERATED REPORT TEXT
+   Typography only — content unchanged
+   ========================================================= */
+
+#report .pt {
+    font-family: var(--rp-font);
     font-size: 16px;
+    line-height: 1.95;
+    font-weight: 400;
+
+    color: var(--rp-text);
+
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+#report .pt p {
+    margin: 0 0 15px;
     line-height: 1.95;
 }
 
-.pt h3 {
-    color: #55242b;
+#report .pt h3 {
+    margin: 24px 0 12px;
+
+    font-family: var(--rp-font);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.7;
+
+    color: var(--rp-primary);
 }
 
-.technical th {
-    background: #f1e5ce;
-    color: #55242b;
+#report .pt h4 {
+    margin: 20px 0 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #79552b;
 }
 
-.chart {
+#report .pt strong,
+#report .pt b {
+    color: var(--rp-primary);
+    font-weight: 700;
+}
+
+#report .pt ul,
+#report .pt ol {
+    margin: 12px 0 18px;
+    padding-inline-start: 24px;
+}
+
+#report .pt li {
+    margin-bottom: 9px;
+    line-height: 1.9;
+}
+
+#report .pt li::marker {
+    color: #b98e49;
+}
+
+#report .pt blockquote {
+    margin: 18px 0;
+    padding: 14px 16px;
+
+    background: #fbf4e5;
+    border-inline-start: 3px solid #c69a48;
+    border-radius: 0 8px 8px 0;
+
+    color: #63472c;
+}
+
+/* =========================================================
+   ASTROLOGY TABLES
+   ========================================================= */
+
+#report .chart-detail {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+
+    scrollbar-width: thin;
+    scrollbar-color: #c69a48 #f8f0e2;
+}
+
+#report .technical table,
+#report .pt table {
+    width: 100%;
+    max-width: 100%;
+
+    border-collapse: collapse;
+    border-spacing: 0;
+
+    font-family: var(--rp-font);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+#report .technical th,
+#report .pt th {
+    padding: 12px 10px;
+
+    background: linear-gradient(
+        135deg,
+        #65212b,
+        #50151f
+    );
+
+    color: #fff4dc !important;
+
+    border: 1px solid #75363d;
+
+    font-weight: 600;
+    text-align: start;
+    vertical-align: middle;
+}
+
+#report .technical td,
+#report .pt td {
+    padding: 11px 10px;
+
+    border: 1px solid #ecdfc9;
+    color: var(--rp-text);
+
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+#report .technical tbody tr:nth-child(even),
+#report .pt tbody tr:nth-child(even) {
+    background: #faf3e7;
+}
+
+#report .technical tbody tr:nth-child(odd),
+#report .pt tbody tr:nth-child(odd) {
+    background: #fffefa;
+}
+
+/* =========================================================
+   RASI AND NAVAMSA CHARTS
+   Existing chart positions remain unchanged
+   ========================================================= */
+
+#report .chart {
+    max-width: 100%;
+
+    background: #fffaf0;
     border-color: #b98e49;
-    border-radius: 0;
+    border-radius: 4px;
+
+    box-shadow: 0 3px 12px rgba(110, 72, 20, .06);
 }
 
-.c.lg,
-.mid {
-    background: #f1e5ce;
+#report .chart .c {
+    border-color: #c9a367;
 }
 
-.report-disclaimer {
+#report .chart .c.lg {
+    background: #f6e6bd;
+}
+
+#report .chart .mid {
+    background:
+        radial-gradient(
+            circle at center,
+            #fffdf7,
+            #f8ebce
+        );
+}
+
+/* =========================================================
+   REPORT DISCLAIMER
+   ========================================================= */
+
+#report .report-disclaimer {
+    margin-top: 28px;
+    padding: 18px 12px 4px;
+
+    border-top: 1px solid var(--rp-border);
+
+    color: var(--rp-muted);
+
+    font-family: var(--rp-font);
     font-size: 12px;
-    color: #74695b;
-    border-top: 1px solid #d9c5a3;
-    padding-top: 18px;
+    line-height: 1.9;
+
     text-align: center;
 }
+
+/* Existing loader — unchanged behavior */
 
 #ld {
     position: static;
@@ -238,88 +753,324 @@
     background: #fff9ec;
 }
 
-.chart-detail {
-    overflow-x: auto;
-}
+/* =========================================================
+   TABLET RESPONSIVE
+   ========================================================= */
 
-@media (max-width: 600px) {
+@media (max-width: 900px) {
+
     #report {
-        padding: 10px;
+        margin: 20px auto;
+        padding: 20px;
+        border-radius: 14px;
     }
 
-    .cover {
+    #report .cover {
+        min-height: 380px;
+    }
+
+    #report .technical .panel,
+    #report .pred {
+        padding: 18px;
+    }
+}
+
+/* =========================================================
+   MOBILE RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 600px) {
+
+    #report {
+        width: 100%;
+        min-width: 0;
+
+        margin: 12px auto;
+        padding: 10px;
+
+        border-radius: 12px;
+        box-shadow: none;
+    }
+
+    .report-toolbar {
+        gap: 6px;
+        margin-bottom: 12px;
+        font-size: 9px;
+        letter-spacing: .3px;
+    }
+
+    .report-toolbar a {
+        padding: 6px 8px;
+        font-size: 10px;
+    }
+
+    #report .cover {
+        min-height: 340px;
+
+        margin-bottom: 24px;
+        padding: 30px 16px;
+
+        border-radius: 10px;
+    }
+
+    #report .cover::before {
+        inset: 6px;
+        border-radius: 6px;
+    }
+
+    #report .cover .report-kicker {
+        font-size: 9px;
+        letter-spacing: 1.5px;
+        margin-bottom: 18px;
+    }
+
+    #report .cover .report-logo {
+        width: 82px;
+        height: 82px;
+        margin-bottom: 16px;
+    }
+
+    #report .cover h1 {
+        font-size: clamp(21px, 6vw, 28px);
+        letter-spacing: 1px;
+    }
+
+    #report .cover .note {
+        font-size: 13px;
+        margin-bottom: 12px;
+    }
+
+    #report .cover #cvn {
+        font-size: 23px;
+        padding-top: 18px;
+        margin-top: 12px;
+    }
+
+    #report .report-section-title {
+        font-size: 18px;
+        margin: 22px 0 15px;
+        padding-bottom: 12px;
+    }
+
+    #report .technical .panel,
+    #report .pred {
+        padding: 12px;
+        margin-bottom: 14px;
+        border-radius: 10px;
+    }
+
+    #report .technical .panel h2,
+    #report .pred h2 {
+        font-size: 16px;
+        line-height: 1.7;
+        margin-bottom: 14px;
+    }
+
+    #report .pred h2::before {
+        min-width: 26px;
+        height: 26px;
+        margin-right: 7px;
+        font-size: 10px;
+        border-radius: 6px;
+    }
+
+    #report .pt {
+        font-size: 14px;
+        line-height: 1.95;
+    }
+
+    #report .pt h3 {
+        font-size: 16px;
+    }
+
+    #report .pt h4 {
+        font-size: 15px;
+    }
+
+    #report .technical table,
+    #report .pt table {
+        font-size: 11px;
+    }
+
+    #report .technical th,
+    #report .technical td,
+    #report .pt th,
+    #report .pt td {
+        padding: 8px 6px;
+    }
+
+    #report .report-disclaimer {
+        font-size: 11px;
+        padding-inline: 4px;
+    }
+}
+
+/* Extra small mobile screens */
+
+@media (max-width: 360px) {
+
+    #report {
+        padding: 8px;
+    }
+
+    #report .cover {
         padding: 28px 12px;
     }
 
-    .cover h1 {
-        font-size: 26px;
+    #report .cover h1 {
+        font-size: 20px;
+        letter-spacing: .5px;
     }
 
-    .pt {
-        font-size: 14px;
+    #report .cover .report-kicker {
+        font-size: 8px;
+        letter-spacing: 1px;
     }
 
-    .technical .panel h2,
-    .pred h2 {
-        font-size: 18px;
+    #report .technical .panel,
+    #report .pred {
+        padding: 10px;
     }
 }
 
+/* =========================================================
+   ACCESSIBILITY
+   ========================================================= */
+
+#report a:focus-visible,
+#report button:focus-visible {
+    outline: 2px solid #c69a48;
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    #report .report-toolbar a {
+        transition: none;
+    }
+}
+
+/* =========================================================
+   A4 PRINT / SAVE AS PDF
+   ========================================================= */
+
 @media print {
+
     @page {
         size: A4;
         margin: 14mm;
     }
 
     #report {
-        border: 0;
-        padding: 0;
-        margin: 0;
-        box-shadow: none;
+        width: 100%;
         max-width: none;
+
+        margin: 0;
+        padding: 0;
+
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+
+        background: #ffffff;
+
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
     }
 
-    .cover {
+    #report .cover {
         min-height: 220mm;
+
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
+
+        margin: 0;
+        padding: 25mm 15mm;
+
+        border-radius: 0;
+        box-shadow: none;
+
         break-after: page !important;
+        page-break-after: always !important;
     }
 
-    .technical .panel,
-    .pred {
-        border: 0;
+    #report .cover::before {
+        border-radius: 0;
+    }
+
+    #report .cover .report-logo {
+        width: 110px;
+        height: 110px;
+    }
+
+    #report .cover h1 {
+        font-size: 30pt;
+    }
+
+    #report .cover #cvn {
+        font-size: 24pt;
+    }
+
+    #report .technical .panel,
+    #report .pred {
+        margin-bottom: 12px;
         padding: 8px 0;
+
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+
+        break-inside: auto;
+    }
+
+    #report .report-section-title,
+    #report .technical .panel h2,
+    #report .pred h2,
+    #report .pt h3 {
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+
+    #report .chart {
+        break-inside: avoid;
+        page-break-inside: avoid;
         box-shadow: none;
     }
 
-    .technical .panel {
-        break-inside: auto;
+    #report .chart-detail {
+        overflow: visible;
     }
 
-    .chart {
-        break-inside: avoid;
-    }
-
-    .pred {
-        break-inside: auto;
-    }
-
-    .pt {
+    #report .pt {
         font-size: 11pt;
+        line-height: 1.8;
+    }
+
+    #report .technical table,
+    #report .pt table {
+        font-size: 9pt;
     }
 
     .report-toolbar {
         display: none !important;
     }
 
-    tr {
+    #report tr {
         break-inside: avoid;
     }
 
-    thead {
+    #report thead {
         display: table-header-group;
     }
+
+    #report p {
+        orphans: 3;
+        widows: 3;
+    }
 }
+
+/* =========================================================
+   END — AARADHANAI ROYAL VEDIC REPORT
+   ========================================================= */

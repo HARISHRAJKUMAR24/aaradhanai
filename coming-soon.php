@@ -145,12 +145,18 @@ $otherDomains = $domain
     <meta name="viewport"
           content="width=device-width, initial-scale=1">
 
-    <title>
-        <?= h($pageTitle) ?> | <?= h($siteName) ?>
-    </title>
-
-    <meta name="description"
-          content="<?= h($description ?: 'Something extraordinary is coming.') ?>">
+    <?php
+    $aaSeoPage = [
+        'kind' => 'coming-soon',
+        'row' => $domain ?? [],
+        'title' => $pageTitle . ' | Coming Soon | ' . $siteName,
+        'description' => $description ?: 'Explore upcoming Vedic astrology predictions and services from ' . $siteName . '.',
+        'path' => '/coming-soon' . ($domain ? '/' . $domain['slug'] : ''),
+        'private' => $notFound
+    ];
+    require __DIR__ . '/includes/seo-header.php';
+    unset($aaSeoPage);
+    ?>
 
     <link rel="icon"
           href="<?= h(customerFavicon()) ?>">

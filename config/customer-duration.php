@@ -1,40 +1,41 @@
 <?php
 
-function customerTermsSource(): array {
+function customerTermsSource(): array
+{
     return [
 
-            'title' => 'Terms & Conditions',
+        'title' => 'Terms & Conditions',
 
-            'duration' => 'Customer Time Duration',
+        'duration' => 'Customer Time Duration',
 
-            'start' => 'Activated on',
+        'start' => 'Activated on',
 
-            'expiry' => 'Valid until',
+        'expiry' => 'Valid until',
 
-            'day' => 'Day',
-            'days' => 'Days',
+        'day' => 'Day',
+        'days' => 'Days',
 
-            'month' => 'Month',
-            'months' => 'Months',
+        'month' => 'Month',
+        'months' => 'Months',
 
-            'year' => 'Year',
-            'years' => 'Years',
+        'year' => 'Year',
+        'years' => 'Years',
 
-            'pending' =>
-            'Your access period begins when your plan is activated.',
+        'pending' =>
+        'Your access period begins when your plan is activated.',
 
-            'notice' =>
-            'Please download and save your report before the validity period ends.',
+        'notice' =>
+        'Please download and save your report before the validity period ends.',
 
-            'expired' =>
-            'Your report access period has expired.',
+        'expired' =>
+        'Your report access period has expired.',
 
-            'download' =>
-            'Download PDF Now',
+        'download' =>
+        'Download PDF Now',
 
-            'disclaimer' =>
-            'Traditional astrological interpretations are intended for guidance only.'
-        ];
+        'disclaimer' =>
+        'Traditional astrological interpretations are intended for guidance only.'
+    ];
 }
 
 function customerPlanDuration(
@@ -113,12 +114,8 @@ function customerPlanDuration(
         return $result;
     }
 
-    $startDate = new DateTimeImmutable(
-        $start,
-        new DateTimeZone('UTC')
-    );
-
-    $startDate = $startDate->setTimezone($timezone);
+    $startDate = new DateTimeImmutable($start, $timezone);
+    $expiry = $startDate;
 
     $expiry = $startDate;
 
@@ -245,7 +242,10 @@ function customerPlanTerms(
             font-family: var(--aa-paragraph-font, inherit);
         }
 
-        .aa-customer-terms[hidden] { display: none !important; }
+        .aa-customer-terms[hidden] {
+            display: none !important;
+        }
+
         .aa-customer-terms h2 {
             margin: 0 0 20px;
             font-size: 21px;
@@ -598,7 +598,7 @@ function customerPlanTerms(
             function updateTerms(language, t) {
                 const section = document.getElementById('aaCustomerTerms');
                 section.lang = language;
-                section.dir = ['ur','sd','ks'].includes(language) ? 'auto' : 'ltr';
+                section.dir = ['ur', 'sd', 'ks'].includes(language) ? 'auto' : 'ltr';
                 section.querySelectorAll('[data-terms]').forEach(el => {
                     el.textContent = t[el.dataset.terms];
                 });
@@ -659,11 +659,19 @@ function customerPlanTerms(
                 const boot = JSON.parse(document.getElementById('astroConfig').textContent);
                 const url = new URL(boot.endpoint, location.href);
                 url.pathname = url.pathname.replace(/prediction\.php$/, 'customer-terms.php');
-                let last = '', serial = 0, retryAt = 0, failures = 0;
+                let last = '',
+                    serial = 0,
+                    retryAt = 0,
+                    failures = 0;
                 const cache = new Map();
                 async function sync() {
                     const language = boot.reportMode ? section.dataset.language : document.getElementById('lang')?.value;
-                    if (!language) { section.hidden = true; last = ''; ++serial; return; }
+                    if (!language) {
+                        section.hidden = true;
+                        last = '';
+                        ++serial;
+                        return;
+                    }
                     if (language === last) return;
                     if (Date.now() < retryAt) return;
                     last = language;
@@ -672,17 +680,30 @@ function customerPlanTerms(
                     try {
                         let t = cache.get(language);
                         if (!t) {
-                            const res = await fetch(url, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({csrf:boot.csrf, language})});
+                            const res = await fetch(url, {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: {
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({
+                                    csrf: boot.csrf,
+                                    language
+                                })
+                            });
                             const data = await res.json();
                             if (!res.ok || !data.success) throw Error('Translation unavailable');
-                            t = data.terms; cache.set(language,t);
+                            t = data.terms;
+                            cache.set(language, t);
                         }
                         if (id !== serial) return;
-                        failures = 0; retryAt = 0;
-                        updateTerms(language,t);
+                        failures = 0;
+                        retryAt = 0;
+                        updateTerms(language, t);
                     } catch (e) {
                         if (id !== serial) return;
-                        last = ''; failures++;
+                        last = '';
+                        failures++;
                         retryAt = Date.now() + Math.min(300000, 15000 * failures);
                         console.warn('Terms translation unavailable; retry scheduled.');
                     }

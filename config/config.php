@@ -2,28 +2,126 @@
 
 declare(strict_types=1);
 
-// Share the existing admin database and encryption configuration.
-require_once dirname(__DIR__, 2) . '/admin.aaradhanai.in/config/config.php';
+// ==========================================
+// PRODUCTION ERROR CONFIGURATION
+// ==========================================
 
-// All PHP date()/DateTime defaults use Indian time.
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
+ini_set('log_errors', '1');
+
+error_reporting(E_ALL);
+
+// ==========================================
+// TIMEZONE
+// ==========================================
+
 date_default_timezone_set('Asia/Kolkata');
 
-if (!defined('SITE_URL')) {
-    define('SITE_URL', 'http://localhost/aaradhanai.in');
-}
+// ==========================================
+// APPLICATION CONFIGURATION
+// ==========================================
 
-if (!defined('ADMIN_SITE_URL')) {
-    define('ADMIN_SITE_URL', 'http://localhost/admin.aaradhanai.in');
-}
+define('SITE_NAME', 'AARADHANAI');
 
-if (!defined('ADMIN_ROOT_PATH')) {
-    define('ADMIN_ROOT_PATH', dirname(__DIR__, 2) . '/admin.aaradhanai.in');
-}
+define('SITE_URL', 'http://localhost/aaradhanai.in/');
 
-if (!defined('APP_ENV')) {
-    define('APP_ENV', 'development');
-}
+define('ADMIN_URL', 'http://localhost/admin.aaradhanai.in/');
 
-if (!defined('SESSION_NAME')) {
-    define('SESSION_NAME', 'AARADHANAI_CUSTOMER');
+define('ADMIN_SITE_URL', 'http://localhost/admin.aaradhanai.in/');
+
+define('ADMIN_ROOT_PATH', 'http://localhost/admin.aaradhanai.in/');
+
+define('APP_ENV', 'production');
+
+// ==========================================
+// CUSTOMER SESSION CONFIGURATION
+// ==========================================
+
+define('SESSION_NAME', 'AARADHANAI_CUSTOMER');
+
+// ==========================================
+// CUSTOMER ROOT DIRECTORY
+// ==========================================
+
+define('CUSTOMER_ROOT_PATH', dirname(__DIR__));
+
+// ==========================================
+// DATABASE CONFIGURATION
+// ==========================================
+
+define('DB_HOST', 'localhost');
+
+define('DB_NAME', 'aaradhanai');
+
+define('DB_USER', 'root');
+
+define('DB_PASS', '');
+
+define('DB_CHARSET', 'utf8mb4');
+
+// ==========================================
+// APPLICATION SECRET KEY
+// ==========================================
+
+define(
+    'APP_SECRET_KEY',
+    'Aaradhanai_Murugan_Vel_Secure_Key_2026_!@#'
+);
+
+// ==========================================
+// ASTRO API ENCRYPTION CONFIGURATION
+// ==========================================
+
+define(
+    'ASTRO_ENCRYPTION_KEY',
+    base64_encode(
+        hash_hmac(
+            'sha256',
+            'aaradhanai-astro-api-encryption-v1',
+            APP_SECRET_KEY,
+            true
+        )
+    )
+);
+
+// ==========================================
+// CUSTOMER DATABASE CONNECTION
+// ==========================================
+
+try {
+
+    $dsn = "mysql:host=" . DB_HOST
+        . ";dbname=" . DB_NAME
+        . ";charset=" . DB_CHARSET;
+
+    $options = [
+
+        PDO::ATTR_ERRMODE =>
+        PDO::ERRMODE_EXCEPTION,
+
+        PDO::ATTR_DEFAULT_FETCH_MODE =>
+        PDO::FETCH_ASSOC,
+
+        PDO::ATTR_EMULATE_PREPARES =>
+        false
+
+    ];
+
+    $db = new PDO(
+        $dsn,
+        DB_USER,
+        DB_PASS,
+        $options
+    );
+} catch (PDOException $e) {
+
+    error_log(
+        'Customer database connection failed: '
+            . $e->getCode()
+    );
+
+    http_response_code(500);
+
+    exit('Database connection failed.');
 }

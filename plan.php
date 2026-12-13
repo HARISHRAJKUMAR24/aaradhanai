@@ -3,6 +3,7 @@
 require_once __DIR__ . '/config/autoload.php';
 require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/report-payment.php';
+require_once __DIR__ . '/components/astro-domains.php';
 require_once __DIR__ . '/./config/customer-duration.php';
 
 header('Cache-Control: no-store, private');
@@ -95,25 +96,38 @@ if ($reportMode) {
 
 // ?edit=1 is used by "Edit birth details" so the saved DOB does not bounce straight back to the report.
 $editMode = !$reportMode && isset($_GET['edit']);
-// One-shot flag set by caLogin(): ask for the DOB once after each login, never on refresh.
+// A valid login does not require repeating a previously saved DOB.
 $freshLogin = false;
-if (!$reportMode && !empty($_SESSION['aa_login_dob_prompt'])) {
-    $freshLogin = true;
-    unset($_SESSION['aa_login_dob_prompt']);
-}
-// Refresh / revisit with a saved DOB that already has an authorized report: go straight to it.
-// A database failure is logged and the page continues; the page's own preference call then
-// surfaces the error instead of silently treating it as "no report".
-if (!$reportMode && !$editMode && !$freshLogin) {
+if (!$reportMode) unset($_SESSION['aa_login_dob_prompt']);
+if (!$reportMode && !$editMode) {
     try {
         $savedPref = rpPrefLoad($db, $customer, $d);
-        if ($savedPref['dob'] && ($existingReport = rpByDob($db, $customer, $d, $savedPref['dob']))) {
+        // Reuse an unambiguous preference from the same authenticated owner.
+        if (empty($savedPref['dob'])) {
+            $q = $db->prepare('SELECT dob, language_code FROM customer_report_preferences WHERE login_hash=? AND customer_id=? AND expires_at>UTC_TIMESTAMP() ORDER BY expires_at DESC');
+            $q->execute([rpOwner($customer), $customer['id']]);
+            $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+            $dates = array_values(array_unique(array_column($rows, 'dob')));
+            if (count($dates) === 1 && rpValidDob($dates[0])) {
+                $langs = json_decode($d['languages'], true) ?: [];
+                $language = null;
+                foreach ($rows as $row) {
+                    if (in_array($row['language_code'], $langs, true)) {
+                        $language = $row['language_code'];
+                        break;
+                    }
+                }
+                rpPrefSave($db, $customer, $d, $dates[0], $language);
+                $savedPref = ['dob' => $dates[0], 'language' => $language];
+            }
+        }
+        if (!empty($savedPref['dob']) && ($existingReport = rpByDob($db, $customer, $d, $savedPref['dob']))) {
             rpRemember($d, (int)$existingReport['id']);
             header('Location: ' . $cleanReportUrl, true, 302);
             exit;
         }
     } catch (Throwable $e) {
-        error_log('Plan existing-report check failed: ' . get_class($e) . ' ' . $e->getMessage());
+        error_log('Plan preference restore failed: ' . get_class($e));
     }
 }
 
@@ -125,66 +139,114 @@ $customerDuration = customerPlanDuration(
 // Expired reports never render the report markup or load horoscope.js.
 if ($reportMode && !empty($customerDuration['expired'])) {
     $lang = $currentReport['language_code'] ?? 'en';
-    $messages = ['ta'=>['அறிக்கை காலாவதியானது','உங்கள் அறிக்கையை பார்க்கும் காலம் முடிந்துவிட்டது.','சேவைகளுக்கு திரும்பவும்'], 'ml'=>['റിപ്പോർട്ട് കാലാവധി കഴിഞ്ഞു','റിപ്പോർട്ട് കാണാനുള്ള കാലാവധി അവസാനിച്ചു.','സേവനങ്ങളിലേക്ക് മടങ്ങുക']];
-    $m = $messages[$lang] ?? ['Report access expired','Your report access period has expired.','Back to services'];
-    ?><!doctype html><html lang="<?= h($lang) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= h($m[0]) ?> | AARADHANAI</title><link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/style.css"><?php websiteThemeStyles(); ?><style>.aa-expired{max-width:560px;margin:64px auto;padding:32px 24px;text-align:center;border:1px solid var(--aa-border,#ddd);border-radius:24px;background:var(--aa-surface,#fff);color:var(--aa-paragraph,#333)}.aa-expired img{width:80px;height:80px;object-fit:contain}.aa-expired a{display:inline-block;padding:14px 24px;border-radius:12px;background:var(--aa-button-bg,#50151f);color:var(--aa-button-text,#fff);text-decoration:none}.aa-expired h1{color:var(--aa-heading,#50151f)}</style></head><body><?php require __DIR__.'/includes/nav-bar.php'; ?><main class="aa-expired"><img src="<?= h(customerLogo()) ?>" alt="AARADHANAI"><h1><?= h($m[0]) ?></h1><p><?= h($d['name']) ?></p><p><?= h($m[1]) ?></p><p><?= h($customerDuration['expiry_date']) ?> IST</p><a href="<?= h($base.'/') ?>"><?= h($m[2]) ?></a></main><?php require __DIR__.'/includes/footer.php'; ?></body></html><?php
-    exit;
-}
-$deliveryOptions = aaReportTimeOptions($d);
-$rawDelivery = json_decode($d['report_time_config'] ?? '[]', true);
-foreach ($deliveryOptions as &$option) {
-    foreach (is_array($rawDelivery) ? $rawDelivery : [] as $raw) {
-        if (!is_array($raw)) continue;
-        $key = ($raw['type'] ?? '') === 'instant' ? 'instant' : 'delay_' . ($raw['value'] ?? '') . '_' . ($raw['unit'] ?? '');
-        if (($option['id'] ?? '') !== $key) continue;
-        $option['text'] = is_string($raw['text'] ?? null) ? $raw['text'] : '';
-        $option['is_default'] = ($raw['is_default'] ?? false) === true;
-        break;
-    }
-}
-unset($option);
-$reportLanguage = $currentReport['language_code'] ?? 'en';
-
-$config = [
-
-    'general' => [
-
-        'name' => $d['name'],
-
-        'short_description' =>
-        $d['short_description'] ?? '',
-
-        'languages' => json_decode(
-            $d['languages'] ?? '[]',
-            true
-        ) ?? []
-
-    ],
-
-    'form_config' => json_decode(
-        $d['form_config'] ?? '[]',
-        true
-    ) ?? [],
-
-    'design_config' => json_decode(
-        $d['design_config'] ?? '{}',
-        true
-    ) ?? [],
-
-    'topics_config' => json_decode(
-        $d['topics_config'] ?? '[]',
-        true
-    ) ?? [],
-
-    'ai_config' => [
-        'configured' => true
-    ],
-
-    'system_prompt' => 'Server-side'
-
-];
-
+    $messages = ['ta' => ['அறிக்கை காலாவதியானது', 'உங்கள் அறிக்கையை பார்க்கும் காலம் முடிந்துவிட்டது.', 'சேவைகளுக்கு திரும்பவும்'], 'ml' => ['റിപ്പോർട്ട് കാലാവധി കഴിഞ്ഞു', 'റിപ്പോർട്ട് കാണാനുള്ള കാലാവധി അവസാനിച്ചു.', 'സേവനങ്ങളിലേക്ക് മടങ്ങുക']];
+    $m = $messages[$lang] ?? ['Report access expired', 'Your report access period has expired.', 'Back to services'];
 ?>
+    <!doctype html>
+    <html lang="<?= h($lang) ?>">
+
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <?php $aaSeoPage = ['private'=>true,'title'=>$m[0] . ' | AARADHANAI']; require __DIR__ . '/includes/seo-header.php'; unset($aaSeoPage); ?>
+        <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/style.css"><?php websiteThemeStyles(); ?><style>
+            .aa-expired {
+                max-width: 560px;
+                margin: 64px auto;
+                padding: 32px 24px;
+                text-align: center;
+                border: 1px solid var(--aa-border, #ddd);
+                border-radius: 24px;
+                background: var(--aa-surface, #fff);
+                color: var(--aa-paragraph, #333)
+            }
+
+            .aa-expired img {
+                width: 80px;
+                height: 80px;
+                object-fit: contain
+            }
+
+            .aa-expired a {
+                display: inline-block;
+                padding: 14px 24px;
+                border-radius: 12px;
+                background: var(--aa-button-bg, #50151f);
+                color: var(--aa-button-text, #fff);
+                text-decoration: none
+            }
+
+            .aa-expired h1 {
+                color: var(--aa-heading, #50151f)
+            }
+        </style>
+    </head>
+
+    <body><?php require __DIR__ . '/includes/nav-bar.php'; ?><main class="aa-expired"><img src="<?= h(customerLogo()) ?>" alt="AARADHANAI">
+            <h1><?= h($m[0]) ?></h1>
+            <p><?= h($d['name']) ?></p>
+            <p><?= h($m[1]) ?></p>
+            <p><?= h($customerDuration['expiry_date']) ?> IST</p><a href="<?= h($base . '/') ?>"><?= h($m[2]) ?></a>
+        </main><?php require __DIR__ . '/includes/footer.php'; ?></body>
+
+    </html><?php
+            exit;
+        }
+        $deliveryOptions = aaReportTimeOptions($d);
+        $rawDelivery = json_decode($d['report_time_config'] ?? '[]', true);
+        foreach ($deliveryOptions as &$option) {
+            foreach (is_array($rawDelivery) ? $rawDelivery : [] as $raw) {
+                if (!is_array($raw)) continue;
+                $key = ($raw['type'] ?? '') === 'instant' ? 'instant' : 'delay_' . ($raw['value'] ?? '') . '_' . ($raw['unit'] ?? '');
+                if (($option['id'] ?? '') !== $key) continue;
+                $option['text'] = is_string($raw['text'] ?? null) ? $raw['text'] : '';
+                $option['is_default'] = ($raw['is_default'] ?? false) === true;
+                break;
+            }
+        }
+        unset($option);
+        $reportLanguage = $currentReport['language_code'] ?? 'en';
+
+        $config = [
+
+            'general' => [
+
+                'name' => $d['name'],
+
+                'short_description' =>
+                $d['short_description'] ?? '',
+
+                'languages' => json_decode(
+                    $d['languages'] ?? '[]',
+                    true
+                ) ?? []
+
+            ],
+
+            'form_config' => json_decode(
+                $d['form_config'] ?? '[]',
+                true
+            ) ?? [],
+
+            'design_config' => json_decode(
+                $d['design_config'] ?? '{}',
+                true
+            ) ?? [],
+
+            'topics_config' => json_decode(
+                $d['topics_config'] ?? '[]',
+                true
+            ) ?? [],
+
+            'ai_config' => [
+                'configured' => true
+            ],
+
+            'system_prompt' => 'Server-side'
+
+        ];
+
+            ?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -194,7 +256,7 @@ $config = [
     <meta name="viewport"
         content="width=device-width, initial-scale=1">
 
-    <title><?= h($d['name']) ?> | AARADHANAI</title>
+    <?php $aaSeoPage = ['kind'=>'domain','row'=>$d,'private'=>$reportMode,'title'=>$d['name'] . ' | AARADHANAI']; require __DIR__ . '/includes/seo-header.php'; unset($aaSeoPage); ?>
 
     <link rel="icon"
         href="<?= h(customerFavicon()) ?>">
@@ -207,10 +269,11 @@ $config = [
 
     <!-- Form Builder Design -->
     <link rel="stylesheet"
-        href="<?= h(SITE_URL) ?>/assets/css/horoscope-wizard.css?v=11">
+        href="<?= h(SITE_URL) ?>/assets/css/horoscope-wizard.css?v=global-design-15">
 
     <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
-    <?php websiteThemeStyles(); ?>
+    <?php websiteThemeStyles();
+    astroDomainStyles(); ?>
     <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
     <style>
         :root {
@@ -528,48 +591,490 @@ $config = [
         }
     </style>
     <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/checkout-offers.css?v=delivery1">
-<style>
-.aa-pref-dialog, #aaDeliveryDialog { width:min(480px,calc(100% - 28px)); padding:clamp(18px,5vw,30px); box-sizing:border-box; border:1px solid var(--aa-border); border-radius:24px; background:var(--aa-surface); color:var(--aa-paragraph); font-family:var(--aa-paragraph-font); box-shadow:0 24px 80px #0004; max-height:85dvh; overflow:auto; }
-.aa-pref-dialog h2 { color:var(--aa-heading); font-family:var(--aa-heading-font); font-size:clamp(21px,5vw,27px); }
-.aa-pref-dialog p { color:var(--aa-paragraph); font-size:14px; }
-.aa-pref-dialog .aa-language-options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:20px 0; }
-.aa-pref-dialog .aa-language-options button { min-height:64px; padding:12px; cursor:pointer; background:var(--aa-background); color:var(--aa-paragraph); border:1px solid var(--aa-border); }
-.aa-pref-dialog .aa-language-options .is-selected { background:var(--aa-surface); color:var(--aa-primary); border:2px solid var(--aa-primary); font-weight:700; }
-.aa-pref-dialog .is-selected::after { content:' ✓'; }
-.aa-pref-dialog .aa-pref-submit { margin-top:12px; min-height:52px; background:var(--aa-button-bg); color:var(--aa-button-text); border:1px solid var(--aa-button-border); }
-.aa-pref-dialog button:focus-visible { outline:2px solid var(--aa-secondary); outline-offset:3px; }
-#aaDeliveryDialog .aa-delivery-cancel { display:block; margin:12px auto 0; background:none; border:0; color:var(--aa-paragraph); font:inherit; cursor:pointer; min-height:44px; }
-.aa-pref-dialog input { background:var(--aa-background); color:var(--aa-paragraph); }
-</style>
+    <style>
+        .aa-pref-dialog,
+        #aaDeliveryDialog {
+            width: min(480px, calc(100% - 28px));
+            padding: clamp(18px, 5vw, 30px);
+            box-sizing: border-box;
+            border: 1px solid var(--aa-border);
+            border-radius: 24px;
+            background: var(--aa-surface);
+            color: var(--aa-paragraph);
+            font-family: var(--aa-paragraph-font);
+            box-shadow: 0 24px 80px #0004;
+            max-height: 85dvh;
+            overflow: auto;
+        }
+
+        .aa-pref-dialog h2 {
+            color: var(--aa-heading);
+            font-family: var(--aa-heading-font);
+            font-size: clamp(21px, 5vw, 27px);
+        }
+
+        .aa-pref-dialog p {
+            color: var(--aa-paragraph);
+            font-size: 14px;
+        }
+
+        .aa-pref-dialog .aa-language-options {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .aa-pref-dialog .aa-language-options button {
+            min-height: 64px;
+            padding: 12px;
+            cursor: pointer;
+            background: var(--aa-background);
+            color: var(--aa-paragraph);
+            border: 1px solid var(--aa-border);
+        }
+
+        .aa-pref-dialog .aa-language-options .is-selected {
+            background: var(--aa-surface);
+            color: var(--aa-primary);
+            border: 2px solid var(--aa-primary);
+            font-weight: 700;
+        }
+
+        .aa-pref-dialog .is-selected::after {
+            content: ' ✓';
+        }
+
+        .aa-pref-dialog .aa-pref-submit {
+            margin-top: 12px;
+            min-height: 52px;
+            background: var(--aa-button-bg);
+            color: var(--aa-button-text);
+            border: 1px solid var(--aa-button-border);
+        }
+
+        .aa-pref-dialog button:focus-visible {
+            outline: 2px solid var(--aa-secondary);
+            outline-offset: 3px;
+        }
+
+        #aaDeliveryDialog .aa-delivery-cancel {
+            display: block;
+            margin: 12px auto 0;
+            background: none;
+            border: 0;
+            color: var(--aa-paragraph);
+            font: inherit;
+            cursor: pointer;
+            min-height: 44px;
+        }
+
+        .aa-pref-dialog input {
+            background: var(--aa-background);
+            color: var(--aa-paragraph);
+        }
+    </style>
     <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/prediction-popups.css?v=11">
-<style>
-#ld #aaWaitNote, #ld #aaSelectedTimeNote { color: #fff !important; opacity: 1; line-height: 1.75; overflow-wrap: anywhere; }
-#ld #aaSelectedTimeNote { margin: 12px auto; max-width: 550px; font-size: 15px; white-space: pre-line; }
-#aaDeliveryDialog .aa-delivery-description { display:block; font-size:12px; line-height:1.5; margin-top:5px; white-space:pre-line; }
-</style>
+    <style>
+        #ld #aaWaitNote,
+        #ld #aaSelectedTimeNote {
+            color: #fff !important;
+            opacity: 1;
+            line-height: 1.75;
+            overflow-wrap: anywhere;
+        }
+
+        #ld #aaSelectedTimeNote {
+            margin: 12px auto;
+            max-width: 550px;
+            font-size: 15px;
+            white-space: pre-line;
+        }
+
+        #aaDeliveryDialog .aa-delivery-description {
+            display: block;
+            font-size: 12px;
+            line-height: 1.5;
+            margin-top: 5px;
+            white-space: pre-line;
+        }
+    </style>
+    <style>
+        #aaDobDialog .aa-dob-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr);
+            gap: 8px;
+            margin: 18px 0 8px;
+        }
+
+        #aaDobDialog .aa-dob-grid label {
+            min-width: 0;
+            margin: 0;
+            font-size: 13px;
+        }
+
+        #aaDobDialog .aa-dob-grid select {
+            display: block;
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            min-height: 52px;
+            margin-top: 6px;
+            padding: 8px 5px;
+            border: 1px solid var(--aa-border, #d7c8a8);
+            border-radius: 10px;
+            background: var(--aa-background, #fff);
+            color: var(--aa-paragraph, #333);
+            font: inherit;
+            font-size: 16px;
+        }
+
+        #aaDobDialog .aa-dob-grid select:focus-visible {
+            outline: 2px solid var(--aa-secondary, #b98e49);
+            outline-offset: 2px;
+        }
+
+        #aaDobDialog .aa-dob-grid select:disabled {
+            opacity: .65;
+        }
+
+        #aaDobDialog .aa-pref-error:empty {
+            display: none;
+        }
+    </style>
+
+    <style>
+        .aa-plan #aaLanguageToolbar {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            width: min(100%, 960px);
+            margin: 24px auto 30px
+        }
+
+        .aa-plan #aaLanguageToolbar .aa-pref-card {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            flex-wrap: nowrap;
+            text-align: start;
+            gap: 14px;
+            width: 100%;
+            padding: 16px;
+            border: 1px solid var(--aa-border);
+            border-radius: 20px;
+            background: linear-gradient(125deg, var(--aa-surface), var(--aa-background));
+            color: var(--aa-heading);
+            box-shadow: 0 8px 24px #21070e0b;
+            min-height: 90px;
+            transition: box-shadow .2s, border-color .2s
+        }
+
+        .aa-pref-card:hover {
+            border-color: var(--aa-secondary) !important;
+            box-shadow: 0 12px 28px #21070e15 !important
+        }
+
+        .aa-pref-card:focus-visible {
+            outline: 2px solid var(--aa-secondary);
+            outline-offset: 3px
+        }
+
+        .aa-pref-icon {
+            display: grid;
+            place-items: center;
+            width: 48px;
+            height: 48px;
+            flex: 0 0 48px;
+            border-radius: 15px;
+            background: var(--aa-primary);
+            color: var(--aa-nav-text)
+        }
+
+        .aa-pref-copy {
+            display: flex;
+            flex: 1;
+            min-width: 0;
+            flex-direction: column;
+            gap: 3px;
+            overflow-wrap: anywhere
+        }
+
+        .aa-pref-copy>span {
+            font-size: 12px;
+            color: var(--aa-paragraph)
+        }
+
+        .aa-pref-copy strong {
+            font-size: 17px;
+            line-height: 1.4
+        }
+
+        .aa-plan .aa-pref-card .aa-language-action {
+            flex-shrink: 0;
+            border: 1px solid var(--aa-border);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 12px;
+            color: var(--aa-primary);
+            background: var(--aa-surface)
+        }
+
+        .aa-interconnect {
+            padding: 30px 0 100px
+        }
+
+        .aa-interconnect-inner {
+            width: min(1180px, 92%);
+            margin: auto;
+            padding: clamp(18px, 4vw, 38px);
+            border: 1px solid var(--aa-border);
+            border-radius: 26px;
+            background: var(--aa-surface);
+            box-shadow: 0 12px 40px #21070e08
+        }
+
+        .aa-interconnect .aa-astro-grid {
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr))
+        }
+
+        .aa-interconnect .aa-astro-card {
+            max-width: 360px;
+            width: 100%;
+            justify-self: center
+        }
+
+        .aa-interconnect .aa-astro-section-heading {
+            margin-bottom: 26px
+        }
+
+        .aa-interconnect .aa-astro-section-heading h2 {
+            overflow-wrap: anywhere
+        }
+
+        @media(max-width:650px) {
+            .aa-plan #aaLanguageToolbar {
+                grid-template-columns: 1fr;
+                gap: 10px
+            }
+
+            .aa-plan #aaLanguageToolbar .aa-pref-card {
+                padding: 12px;
+                min-height: 76px;
+                gap: 10px
+            }
+
+            .aa-pref-icon {
+                width: 40px;
+                height: 40px;
+                flex-basis: 40px
+            }
+
+            .aa-pref-copy strong {
+                font-size: 15px
+            }
+
+            .aa-interconnect .aa-astro-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 10px
+            }
+
+            .aa-interconnect-inner {
+                padding: 14px
+            }
+
+            .aa-interconnect .aa-astro-button {
+                height: auto;
+                min-height: 44px
+            }
+        }
+
+        @media(max-width:390px) {
+            .aa-interconnect .aa-astro-grid {
+                grid-template-columns: 1fr
+            }
+        }
+
+        .aa-interconnect {
+            padding: 20px 0 48px
+        }
+
+        .aa-interconnect .aa-interconnect-inner {
+            width: min(1180px, 92%);
+            padding: 0;
+            border: 0;
+            background: transparent;
+            box-shadow: none;
+            border-radius: 0
+        }
+
+        .aa-interconnect .aa-astro-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+            gap: 12px
+        }
+
+        .aa-interconnect .aa-astro-card {
+            max-width: none;
+            width: 100%;
+            min-width: 0;
+            justify-self: stretch
+        }
+
+        .aa-interconnect .aa-astro-section-heading {
+            margin-bottom: 12px
+        }
+
+        .aa-interconnect .aa-astro-card img {
+            max-width: 100%
+        }
+
+        @media(max-width:650px) {
+            .aa-plan #aaLanguageToolbar {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+                margin: 14px auto
+            }
+
+            .aa-plan #aaLanguageToolbar .aa-pref-card {
+                min-width: 0;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 4px;
+                padding: 10px;
+                border-radius: 10px;
+                min-height: 72px;
+                box-shadow: none
+            }
+
+            .aa-plan #aaLanguageToolbar .aa-pref-icon {
+                display: none
+            }
+
+            .aa-plan #aaLanguageToolbar .aa-language-action {
+                padding: 0;
+                border: 0;
+                background: transparent;
+                font-size: 11px
+            }
+
+            .aa-plan #aaLanguageToolbar .aa-pref-copy strong {
+                font-size: 13px
+            }
+
+            .aa-interconnect .aa-astro-grid {
+                grid-template-columns: minmax(0, 1fr)
+            }
+        }
+
+        @media print {
+
+            .aa-interconnect,
+            #aaLanguageToolbar {
+                display: none !important
+            }
+        }
+
+        /* Language and DOB — compact two-column cards */
+        .aa-plan #aaLanguageToolbar {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+            width: 100% !important;
+            max-width: 960px;
+            margin: 16px auto;
+            box-sizing: border-box;
+        }
+        .aa-plan #aaLanguageToolbar > .aa-pref-card {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            justify-content: center !important;
+            grid-column: auto !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            min-height: 96px;
+            padding: 12px !important;
+            gap: 8px !important;
+            border-radius: 10px !important;
+            box-sizing: border-box;
+            box-shadow: none !important;
+            margin: 0 !important;
+            cursor: pointer;
+        }
+        #aaLanguageToolbar .aa-pref-icon { display: none !important; }
+        #aaLanguageToolbar .aa-pref-copy {
+            display: flex !important;
+            flex: 0 1 auto;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+        #aaLanguageToolbar .aa-pref-copy span { font-size: 12px !important; }
+        #aaLanguageToolbar .aa-pref-copy strong { font-size: 14px !important; font-weight: 600; }
+        .aa-plan #aaLanguageToolbar .aa-language-action {
+            display: inline-flex !important;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px !important;
+            border: 0 !important;
+            border-radius: 6px;
+            background: #f0e5da !important;
+            color: #783e43 !important;
+            font-size: 11px !important;
+            font-weight: 600;
+            line-height: 1.5;
+            transition: background-color .2s ease;
+        }
+        #aaLanguageToolbar .aa-language-action::before {
+            content: '';
+            width: 10px;
+            height: 3px;
+            border: 1px solid currentColor;
+            border-radius: 1px;
+            transform: rotate(-45deg);
+            box-sizing: border-box;
+        }
+        .aa-plan #aaLanguageToolbar .aa-pref-card:hover .aa-language-action,
+        .aa-plan #aaLanguageToolbar .aa-pref-card:focus-visible .aa-language-action {
+            background: #e5d4c7 !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #aaLanguageToolbar .aa-language-action { transition: none; }
+        }
+        @media print {
+            .aa-plan #aaLanguageToolbar { display: none !important; }
+        }
+    </style>
+    <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/prediction-royal.css?v=cosmic-3">
 </head>
 
 <body>
     <?php require __DIR__ . '/includes/nav-bar.php'; ?>
     <main class="wrap aa-plan">
         <div class="aa-print-actions noprint"><button class="btn s" onclick="print()" id="printReport" hidden>Print / Save PDF</button></div>
-        <nav class="breadcrumb"><a href="<?= h(SITE_URL) ?>/">All services</a> <span> / </span> <?= h($d['name']) ?></nav>
+
         <section class="intro"><span class="eyebrow">PERSONAL ASTROLOGY REPORT</span>
             <h1><?= h($d['name']) ?></h1>
             <p><?= h($d['short_description'] ?? '') ?></p>
         </section>
         <?php if (!$reportMode): ?>
             <div class="aa-language-toolbar noprint" id="aaLanguageToolbar">
-                <button type="button" id="aaChangeLanguage" class="aa-language-change" aria-haspopup="dialog">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" />
-                        <path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" />
-                    </svg>
-                    <span id="aaChosenLanguageLabel">Report language</span>
-                    <strong id="aaChosenLanguage">Choose language</strong>
+                <button type="button" id="aaChangeLanguage" class="aa-language-change aa-pref-card" aria-haspopup="dialog">
+                    <span class="aa-pref-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" />
+                        </svg></span>
+                    <span class="aa-pref-copy"><span id="aaChosenLanguageLabel">Report language</span><strong id="aaChosenLanguage">Choose language</strong></span>
                     <span class="aa-language-action" id="aaChangeLanguageLabel">Change</span>
                 </button>
-                <button type="button" id="aaChangeDob" class="aa-language-change" aria-haspopup="dialog"><span>Date of birth</span><strong id="aaChosenDob">Choose DOB</strong><span class="aa-language-action">Change</span></button>
+                <button type="button" id="aaChangeDob" class="aa-language-change aa-pref-card" aria-haspopup="dialog">
+                    <span class="aa-pref-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <rect x="3" y="5" width="18" height="16" rx="3" />
+                            <path d="M7 3v4M17 3v4M3 10h18M8 15h2m4 0h2" />
+                        </svg></span>
+                    <span class="aa-pref-copy"><span id="aaChosenDobLabel">Date of birth</span><strong id="aaChosenDob">Choose DOB</strong></span><span class="aa-language-action" id="aaChangeDobLabel">Change</span>
+                </button>
             </div>
         <?php endif; ?>
         <div class="birth-layout" <?= $reportMode ? ' hidden style="display:none"' : '' ?>>
@@ -615,7 +1120,7 @@ $config = [
             </div>
         </section>
         <section id="report" <?= $reportMode ? 'style="display:block"' : '' ?> aria-label="Personal horoscope report">
-            <div class="report-toolbar noprint"><span>PERSONAL HOROSCOPE REPORT</span><a href="<?= h($base . '/plan/' . rawurlencode($slug) . '?edit=1') ?>">Edit birth details</a></div>
+            <div class="report-toolbar noprint"><span>PERSONAL HOROSCOPE REPORT</span></div>
             <div class="cover">
                 <div class="report-kicker">TRADITIONAL VEDIC ASTROLOGY</div>
                 <img class="report-logo" src="<?= h(customerLogo()) ?>" alt="AARADHANAI logo">
@@ -687,6 +1192,9 @@ $config = [
             <p class="report-disclaimer">Traditional astrological interpretation · Approximate calculations · Not a guarantee of future events.</p>
         </section>
     </main>
+    <?php if ($reportMode && $reportId > 0): ?>
+        <?= getAstroInterconnectHtml((int)$d['id']) ?>
+    <?php endif; ?>
     <?php customerPlanTerms(
         $customerDuration,
         $reportLanguage
@@ -696,7 +1204,7 @@ $config = [
     <script id="astroConfig" type="application/json">
         <?= json_encode(['config' => $config, 'deliveryOptions' => $deliveryOptions, 'expiryTimestamp' => $customerDuration['expiry_timestamp'] ?? null, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
     </script>
-    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=expiry-delivery5" defer></script>
+    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=form-time-21" defer></script>
 </body>
 
 </html>
