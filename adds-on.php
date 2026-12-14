@@ -811,7 +811,8 @@ function th($s)
     <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
     <script src="<?= SITE_URL ?>/assets/js/tool-astronomy.js"></script>
     <script src="<?= SITE_URL ?>/assets/js/tool-form-renderer.js"></script>
-    <?php addonToolStyles();
+    <?php websiteThemeStyles();
+    addonToolStyles();
     aaCompactInterconnectStyles(); ?>
 </head>
 

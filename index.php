@@ -7,7 +7,6 @@ require_once __DIR__ . '/components/astro-domains.php';
 require_once __DIR__ . '/components/addon-tools.php';
 $customer = caUser($db);
 $siteName = trim((string) getSiteSetting('site_name', '')) ?: 'Astrology';
-$rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 AND publish_status='published' ORDER BY id DESC")->fetchAll();
 astroDomainStyles(); 
 ?>
 <!doctype html>

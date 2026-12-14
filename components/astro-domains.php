@@ -70,7 +70,7 @@ function getAstroDomains(
 
     try {
 
-        $order = $random ? 'RAND()' : 'id DESC';
+        $order = $random ? 'RAND()' : '(sort_order = 0) ASC, sort_order ASC, id DESC';
 
         $stmt = $db->prepare("
             SELECT
@@ -210,13 +210,32 @@ function getAstroDomainButton(array $domain): string
 ?>
 
 
-<a
-    href="<?= h($url) ?>"
-    class="aa-astro-button utm_tracking <?= $upcoming ? 'is-upcoming' : '' ?>">
+    <a
+        href="<?= h($url) ?>"
+        class="aa-astro-button utm_tracking <?= $upcoming ? 'is-upcoming' : '' ?>">
 
-    <?php if ($upcoming): ?>
+        <?php if ($upcoming): ?>
+
+            <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                aria-hidden="true">
+
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+
+            </svg>
+
+        <?php endif; ?>
+
+        <span><?= h($label) ?></span>
 
         <svg
+            class="aa-astro-arrow"
             width="17"
             height="17"
             viewBox="0 0 24 24"
@@ -225,30 +244,11 @@ function getAstroDomainButton(array $domain): string
             stroke-width="1.6"
             aria-hidden="true">
 
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7v5l3 2" />
+            <path d="M5 12h14M13 6l6 6-6 6" />
 
         </svg>
 
-    <?php endif; ?>
-
-    <span><?= h($label) ?></span>
-
-    <svg
-        class="aa-astro-arrow"
-        width="17"
-        height="17"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        aria-hidden="true">
-
-        <path d="M5 12h14M13 6l6 6-6 6" />
-
-    </svg>
-
-</a>
+    </a>
 
 
 <?php
@@ -351,13 +351,15 @@ function getAstroDomainHtml(array $domain): string
 
         <div class="aa-astro-content">
 
-            <div class="aa-price-row"><h3 class="aa-astro-title">
+            <div class="aa-price-row">
+                <h3 class="aa-astro-title">
 
-                <a href="<?= h($url) ?>">
-                    <?= h($domain['name']) ?>
-                </a>
+                    <a href="<?= h($url) ?>">
+                        <?= h($domain['name']) ?>
+                    </a>
 
-            </h3><?php if (!$upcoming && isset($domain['actual_price'])): ?><span class="aa-card-price"><?= h((int)($domain['is_free'] ?? 0) === 1 ? 'Free' : '₹' . rtrim(rtrim(number_format((float)$domain['actual_price'], 2, '.', ','), '0'), '.')) ?></span><?php endif; ?></div>
+                </h3><?php if (!$upcoming && isset($domain['actual_price'])): ?><span class="aa-card-price"><?= h((int)($domain['is_free'] ?? 0) === 1 ? 'Free' : '₹' . rtrim(rtrim(number_format((float)$domain['actual_price'], 2, '.', ','), '0'), '.')) ?></span><?php endif; ?>
+            </div>
 
             <p class="aa-astro-description">
 
@@ -462,7 +464,7 @@ function astroDomainStyles(): void
             flex-shrink: 0;
             position: relative;
             overflow: hidden;
-            aspect-ratio: 4 / 3;
+            aspect-ratio: 3 / 2;
             background: radial-gradient(ellipse at center,
                     color-mix(in srgb, var(--aa-secondary) 15%, transparent),
                     var(--aa-background));
@@ -478,8 +480,8 @@ function astroDomainStyles(): void
             display: block;
             width: 100%;
             height: 100%;
-            padding: 22px;
-            object-fit: contain;
+            padding: 0;
+            object-fit: cover;
             transition: transform .5s ease;
         }
 
@@ -695,7 +697,7 @@ function astroDomainStyles(): void
             }
 
             .aa-astro-art img {
-                padding: 16px;
+                padding: 0;
             }
 
             .aa-astro-description {
@@ -832,7 +834,7 @@ function astroDomainStyles(): void
         }
 
         .aa-astro-card.is-upcoming .aa-astro-art img {
-            padding-bottom: 44px;
+            padding: 0;
             box-sizing: border-box;
         }
 
@@ -853,7 +855,7 @@ function astroDomainStyles(): void
             }
 
             .aa-astro-card.is-upcoming .aa-astro-art img {
-                padding: 10px 12px 35px;
+                padding: 0;
             }
         }
 
@@ -874,6 +876,7 @@ function astroDomainStyles(): void
                 justify-self: center;
             }
         }
+
         @media (min-width: 761px) and (max-width: 1023px) {
             .aa-astro-card {
                 width: 100%;
@@ -882,7 +885,157 @@ function astroDomainStyles(): void
                 justify-self: center;
             }
         }
-        .aa-price-row{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}.aa-price-row .aa-astro-title{min-width:0;flex:1}.aa-card-price{flex:none;border-radius:999px;padding:6px 12px;background:var(--aa-secondary);color:var(--aa-heading);font-weight:700;font-size:14px}.aa-astro-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.aa-astro-grid .aa-astro-card{max-width:none!important;width:100%}.aa-astro-art{aspect-ratio:16/9;margin:12px 12px 0;border-radius:12px}.aa-astro-art img{padding:0;object-fit:contain}.aa-astro-content{flex:1}.aa-astro-action .aa-astro-button{width:100%;justify-content:center}.aa-astro-image-link{position:relative}.aa-astro-image-link .aa-gallery-next{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .55s ease}.aa-astro-image-link .aa-gallery-next.is-visible{opacity:1}.aa-astro-description{display:block;-webkit-line-clamp:unset;overflow:visible}.aa-astro-card{transition:transform .35s ease,box-shadow .35s ease}.aa-astro-card:hover{transform:none}@media(hover:hover) and (prefers-reduced-motion:no-preference){.aa-astro-card:hover{transform:perspective(1000px) translateY(-4px) rotateX(1deg)}}@media(max-width:760px){.aa-astro-grid{grid-template-columns:minmax(0,1fr);gap:16px}.aa-astro-grid .aa-astro-card{max-width:none!important}.aa-astro-art img{padding:0}.aa-astro-title{font-size:19px}.aa-astro-description{font-size:14px}.aa-astro-content{padding:16px}.aa-astro-art{margin:10px 10px 0}}@media(prefers-reduced-motion:reduce){.aa-astro-card,.aa-astro-art img{transition:none!important;transform:none!important}}
+
+        .aa-price-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            justify-content: space-between
+        }
+
+        .aa-price-row .aa-astro-title {
+            min-width: 0;
+            flex: 1
+        }
+
+        .aa-card-price {
+            flex: none;
+            border-radius: 999px;
+            padding: 6px 12px;
+            background: var(--aa-secondary);
+            color: var(--aa-heading);
+            font-weight: 700;
+            font-size: 14px
+        }
+
+        .aa-astro-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 24px
+        }
+
+        .aa-astro-grid .aa-astro-card {
+            max-width: none !important;
+            width: 100%
+        }
+
+        .aa-astro-art {
+            aspect-ratio: 3/2;
+            margin: 12px 12px 0;
+            border-radius: 12px
+        }
+
+        .aa-astro-art img {
+            padding: 0;
+            object-fit: cover
+        }
+
+        .aa-astro-content {
+            flex: 1
+        }
+
+        .aa-astro-action .aa-astro-button {
+            width: 100%;
+            justify-content: center
+        }
+
+        .aa-astro-image-link {
+            position: relative
+        }
+
+        .aa-astro-image-link .aa-gallery-next {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .55s ease
+        }
+
+        .aa-astro-image-link .aa-gallery-next.is-visible {
+            opacity: 1
+        }
+
+        .aa-astro-description {
+            display: block;
+            -webkit-line-clamp: unset;
+            overflow: visible
+        }
+
+        .aa-astro-card {
+            transition: transform .35s ease, box-shadow .35s ease
+        }
+
+        .aa-astro-card:hover {
+            transform: none
+        }
+
+        @media(hover:hover) and (prefers-reduced-motion:no-preference) {
+            .aa-astro-card:hover {
+                transform: perspective(1000px) translateY(-4px) rotateX(1deg)
+            }
+        }
+
+        @media(max-width:760px) {
+            .aa-astro-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 16px
+            }
+
+            .aa-astro-grid .aa-astro-card {
+                max-width: none !important
+            }
+
+            .aa-astro-art img {
+                padding: 0
+            }
+
+            .aa-astro-title {
+                font-size: 19px
+            }
+
+            .aa-astro-description {
+                font-size: 14px
+            }
+
+            .aa-astro-content {
+                padding: 16px
+            }
+
+            .aa-astro-art {
+                margin: 10px 10px 0
+            }
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+
+            .aa-astro-card,
+            .aa-astro-art img {
+                transition: none !important;
+                transform: none !important
+            }
+        }
+
+        /* Full-width artwork, including slideshow overlays. */
+        .aa-astro-art {
+            aspect-ratio: 3 / 2;
+            overflow: hidden;
+        }
+
+        .aa-astro-image-link {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .aa-astro-art img,
+        .aa-astro-card.is-upcoming .aa-astro-art img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+            box-sizing: border-box;
+            object-fit: cover;
+            object-position: center;
+        }
     </style>
     <script>
         (() => {
@@ -930,13 +1083,18 @@ function astroDomainStyles(): void
                             const overlay = preload;
                             overlay.className = 'aa-gallery-next';
                             overlay.alt = '';
-                            overlay.setAttribute('aria-hidden','true');
+                            overlay.setAttribute('aria-hidden', 'true');
                             link.appendChild(overlay);
                             requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add('is-visible')));
                             setTimeout(() => {
                                 img.src = images[next];
-                                const finish = () => { overlay.remove(); index = next; busy = false; };
-                                if (img.decode) img.decode().then(finish, finish); else finish();
+                                const finish = () => {
+                                    overlay.remove();
+                                    index = next;
+                                    busy = false;
+                                };
+                                if (img.decode) img.decode().then(finish, finish);
+                                else finish();
                             }, 600);
                         };
                         preload.onerror = () => {
@@ -954,7 +1112,7 @@ function astroDomainStyles(): void
         })();
     </script>
 
-<?php
+    <?php
 }
 
 
@@ -966,7 +1124,8 @@ function getAstroInterconnectHtml(int $domainId): string
         $stmt->execute([$domainId]);
         $config = json_decode((string)$stmt->fetchColumn(), true);
         if (!is_array($config) || !is_array($config['domain_ids'] ?? null)) return '';
-        $ids = array_values(array_unique(array_filter($config['domain_ids'], static fn($id) => is_int($id) && $id > 0 && $id !== $domainId)));
+        $ids = array_map(static fn($id) => is_string($id) && ctype_digit($id) ? (int)$id : $id, $config['domain_ids']);
+        $ids = array_values(array_unique(array_filter($ids, static fn($id) => is_int($id) && $id > 0 && $id !== $domainId)));
         $ids = array_slice($ids, 0, 200);
         if (!$ids) return '';
         $available = [];
@@ -986,7 +1145,7 @@ function getAstroInterconnectHtml(int $domainId): string
                 <div class="aa-astro-grid"><?= $cards ?></div>
             </div>
         </section>
-        <?php return ob_get_clean();
+<?php return ob_get_clean();
     } catch (Throwable $e) {
         error_log('Related Astro Domains unavailable: ' . get_class($e));
         return '';
