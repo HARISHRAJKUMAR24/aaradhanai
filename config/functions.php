@@ -45,7 +45,10 @@ function wb_storefront_data(): array
         $bg = wbColor($d['background'] ?? '', '#ffffff');
         $fg = wbColor($d['textColor'] ?? '', '#292524');
         $accent = wbColor($d['accentColor'] ?? '', '#c69a48');
-        $font = wbChoice($d['fontFamily'] ?? '', ['Arial', 'Georgia', 'Verdana', 'system-ui'], 'Arial');
+        $font = ($sec['type'] === 'custom' && str_contains((string) ($sec['custom']['html'] ?? ''), 'class="acu-hero"')) ? 'inherit' : wbChoice($d['fontFamily'] ?? '', ['Arial', 'Georgia', 'Verdana', 'system-ui'], 'Arial');
+        if ($sec['type'] === 'custom') {
+            $font = 'var(--aa-paragraph-font, system-ui)';
+        }
         $align = wbChoice($d['align'] ?? '', ['left', 'center', 'right'], 'left');
         $anim = wbChoice($d['animation'] ?? '', ['none', 'fade', 'rise'], 'none');
         $size = wbNumber($d['fontSize'] ?? null, 12, 72, 24);
@@ -120,7 +123,11 @@ function wb_storefront_data(): array
             $headingVal = (string) $live['admin_settings']['site_name'];
         }
 
-        $customSafe = wbSanitizeHtml((string) ($sec['custom']['html'] ?? ''));
+        $customSafe = wbResolvePublicTokens(
+            wbSanitizeHtml((string) ($sec['custom']['html'] ?? '')),
+            $live['admin_settings'],
+            $base
+        );
 
         if ($sec['type'] === 'header') {
             $inner = '<div class="site-header"><a class="brand" href="' . wbEsc($siteBase . '/') . '">' . $imageHtml
@@ -154,7 +161,7 @@ function wb_storefront_data(): array
         $byType[$sec['type']][] = $sectionHtml;
         $allHtml[] = $sectionHtml;
 
-        $cssSafe = wbSanitizeCss((string) ($sec['custom']['css'] ?? ''), $sec['id']);
+        $cssSafe = wbPublicSectionCss($sec);
         if ($cssSafe !== '') {
             $allCss[] = $cssSafe;
         }
