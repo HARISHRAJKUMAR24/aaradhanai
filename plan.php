@@ -697,6 +697,15 @@ if ($reportMode && !empty($customerDuration['expired'])) {
             margin-top: 5px;
             white-space: pre-line;
         }
+    
+        /* Delivery cards: title and description stacked, radio stays separate. */
+        #aaDeliveryDialog .aa-language-options { display:grid !important; grid-template-columns:minmax(0,1fr) !important; gap:12px; }
+        #aaDeliveryDialog .aa-language-options button { display:grid !important; grid-template-columns:minmax(0,1fr) 20px; align-items:center; gap:12px; width:100%; min-width:0; box-sizing:border-box; padding:14px 16px; text-align:start; }
+        #aaDeliveryDialog .aa-delivery-content { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; }
+        #aaDeliveryDialog .aa-delivery-title { font-size:clamp(15px,4vw,18px); font-weight:700; line-height:1.55; word-break:normal; overflow-wrap:break-word; }
+        #aaDeliveryDialog .aa-delivery-description { font-size:13px; line-height:1.65; margin:0; font-weight:400; word-break:normal; overflow-wrap:break-word; }
+        #aaDeliveryDialog .aa-language-options button::after { grid-column:2; grid-row:1; margin:0; box-sizing:border-box; }
+        @media(max-width:480px) { #aaDeliveryDialog .aa-language-options button { padding:12px; gap:10px; } }
     </style>
     <style>
         #aaDobDialog .aa-dob-grid {
@@ -1204,7 +1213,7 @@ if ($reportMode && !empty($customerDuration['expired'])) {
     <script id="astroConfig" type="application/json">
         <?= json_encode(['config' => $config, 'deliveryOptions' => $deliveryOptions, 'expiryTimestamp' => $customerDuration['expiry_timestamp'] ?? null, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
     </script>
-    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=form-time-21" defer></script>
+    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=form-time-22" defer></script>
 </body>
 
 </html>

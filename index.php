@@ -7,7 +7,7 @@ require_once __DIR__ . '/components/astro-domains.php';
 require_once __DIR__ . '/components/addon-tools.php';
 $customer = caUser($db);
 $siteName = trim((string) getSiteSetting('site_name', '')) ?: 'Astrology';
-astroDomainStyles(); 
+astroDomainStyles();
 ?>
 <!doctype html>
 <html lang="en">
@@ -15,7 +15,9 @@ astroDomainStyles();
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <?php $aaSeoPage = ['kind'=>'site','title'=>$siteName . ' | Astrology services','description'=>'Explore traditional Vedic astrology predictions and free astrology tools.']; require __DIR__ . '/includes/seo-header.php'; unset($aaSeoPage); ?>
+    <?php $aaSeoPage = ['kind' => 'site', 'title' => $siteName . ' | Astrology services', 'description' => 'Explore traditional Vedic astrology predictions and free astrology tools.'];
+    require __DIR__ . '/includes/seo-header.php';
+    unset($aaSeoPage); ?>
     <link rel="icon" href="<?= h(customerFavicon()) ?>">
     <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/style.css">
     <style>
@@ -600,10 +602,8 @@ astroDomainStyles();
             font-weight: var(--aa-button-weight);
             box-shadow: 0 3px 0 var(--aa-button-shadow)
         }
-
-        
     </style>
-<?php addonToolStyles(); ?>
+    <?php addonToolStyles(); ?>
 </head>
 
 <body>
@@ -616,51 +616,50 @@ astroDomainStyles();
 
     <main class="wrap">
 
-<section class="aa-astro-section" id="services">
+        <section class="aa-astro-section" id="services">
 
-    <div class="container mx-auto max-w-7xl px-4 md:px-10">
+            <div class="container mx-auto max-w-7xl px-4 md:px-10">
 
-        <div class="aa-astro-section-heading">
+                <div class="aa-astro-section-heading">
 
-            <h2>Explore Our Predictions</h2>
+                    <h2>Explore Our Predictions</h2>
 
-            <p>
-                Discover personalized insights through
-                traditional Vedic astrology.
-            </p>
+                    <p>
+                        Discover personalized insights through
+                        traditional Vedic astrology.
+                    </p>
 
-        </div>
+                </div>
 
-        <div class="aa-astro-grid">
+                <div class="aa-astro-grid">
 
-            <?php
+                    <?php
 
-            $domains = getAstroDomains();
+                    $domains = getAstroDomains();
 
-            foreach ($domains as $domain) {
+                    foreach ($domains as $domain) {
 
-                echo getAstroDomainHtml($domain);
+                        echo getAstroDomainHtml($domain);
+                    }
 
-            }
+                    ?>
 
-            ?>
+                </div>
 
-        </div>
+            </div>
 
-    </div>
+        </section>
+        <section class="at-directory-section" id="addon-tools">
+            <h2>Explore Our Astrology Tools</h2>
 
-</section>
-    <section class="at-directory-section" id="addon-tools">
-        <h2>Explore Our Astrology Tools</h2>
-        
-        <div class="at-grid">
-            <?php foreach (getAddonTools() as $tool) echo getAddonToolHtml($tool); ?>
-        </div>
-    </section>
-    <section class="at-directory-section" id="addon-directory" style="padding-bottom:0;min-height:0">
-        <h2>All Astrology Tools</h2>
-        <?= getAddonToolsList(getAddonTools()) ?>
-    </section>
+            <div class="at-grid">
+                <?php foreach (getAddonTools() as $tool) echo getAddonToolHtml($tool); ?>
+            </div>
+        </section>
+        <section class="at-directory-section" id="addon-directory" style="padding-bottom:0;min-height:0">
+            <h2>All Astrology Tools</h2>
+            <?= getAddonToolsList(getAddonTools()) ?>
+        </section>
     </main>
 
     <?php require __DIR__ . '/includes/footer.php'; ?>
@@ -692,7 +691,7 @@ astroDomainStyles();
         })();
     </script>
 
-<script src="<?= h(rtrim(SITE_URL, '/')) ?>/assets/js/utm-tracking.js"></script>
+    <script src="<?= h(rtrim(SITE_URL, '/')) ?>/assets/js/utm-tracking.js"></script>
 </body>
 
 </html>

@@ -727,6 +727,32 @@ function updateStep() {
     $('generate').hidden = wizard && step < fields.length - 1;
     $('wizardBack').textContent = tr()[0]; $('wizardNext').textContent = tr()[1]; $('generate').textContent = (typeof config.design_config?.buttonText === 'string' && config.design_config.buttonText.trim()) || (!boot.free && !paidReportId ? 'Generate Preview' : tr()[2]);
 }
+// Keep multilingual text; preserve punctuation needed by each field type.
+function aaCleanFieldText(value, f) {
+    const name = f.mapping === 'person.name' || ['name','full_name'].includes(f.key);
+    const v = String(value ?? '').normalize('NFC');
+    if (name) return v.replace(/[^\p{L}\p{M} .’'\-\u200c\u200d]/gu, '');
+    if (f.type === 'location') return v.replace(/[^\p{L}\p{M}\p{N} ,.’'()\-\u200c\u200d]/gu, '');
+    if (f.type === 'tel') return v.replace(/[^0-9+() \-]/g, '');
+    if (f.type === 'email') return v; // Native email validation; @ is required.
+    return v.replace(/[^\p{L}\p{M}\p{N} \t\n\r.,?!:;’'()\-\u200c\u200d]/gu, '');
+}
+function aaIsTextField(n) { return n.tagName === 'TEXTAREA' || ['text','search','tel','email'].includes(n.type); }
+function aaCleanControl(n, f) {
+    if (!aaIsTextField(n) || n.disabled || n.readOnly) return;
+    const old = n.value, clean = aaCleanFieldText(old, f);
+    if (old === clean) return;
+    const pos = n.selectionStart;
+    n.value = clean;
+    if (pos !== null) { const next = aaCleanFieldText(old.slice(0,pos), f).length; try { n.setSelectionRange(next,next); } catch (_) {} }
+}
+function aaBindCleanControl(n, f) {
+    if (!aaIsTextField(n)) return;
+    aaCleanControl(n, f);
+    n.addEventListener('input', e => { if (!e.isComposing) aaCleanControl(n,f); }, true);
+    n.addEventListener('compositionend', () => { aaCleanControl(n,f); n.dispatchEvent(new Event('input', {bubbles:true})); });
+}
+
 function validField(item) { const { f, w } = item; if (f.disabled) return true; const v = controls.get(f.key)?.(); if (f.type === 'location' && v && !selectedCoords) return false; if (f.required && (v == null || v === '' || v === false || (Array.isArray(v) && !v.length))) return false; return [...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].every(n => n.disabled || n.checkValidity()); }
 let aaLocationValidationBusy = false;
 async function aaResolveFieldLocation(item) {
@@ -827,7 +853,7 @@ function loadConfig(x) {
             const row = document.createElement('div'); row.className = 'choice-grid' + (d.choiceStyle === 'card' ? ' aa-global-choice' : d.choiceStyle === 'radio' ? ' aa-global-choice aa-global-radio' : ''); w.append(row); opts.forEach((o, i) => { const lab = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'); lab.className = 'choice-card'; r.type = 'radio'; r.name = 'choice_' + fields.length; r.value = o; r.required = !!f.required; r.disabled = !!f.disabled; r.checked = o === f.default; lab.append(r); if ((typeof d.iconCards === 'boolean' ? d.iconCards : f.iconCards)) { const icon = document.createElement('span'); icon.className = 'choice-icon'; if (d.choiceStyle === 'radio') icon.append(aaChoiceSvg(o)); else icon.textContent = ({ male: '♂', female: '♀' })[String(o).toLowerCase()] || '✦'; lab.append(icon); } lab.append(t); row.append(lab); updates.push(() => t.textContent = optionLabel(o, i)); }); controls.set(f.key, () => row.querySelector(':checked')?.value || '');
         } else {
             if (['select', 'radio', 'multiselect'].includes(f.type)) { n = document.createElement('select'); n.multiple = f.type === 'multiselect'; if (!n.multiple) n.add(new Option('—', '')); opts.forEach((o, i) => { const op = new Option(o, o); n.add(op); updates.push(() => op.textContent = optionLabel(o, i)); }); } else if (f.type === 'textarea') n = document.createElement('textarea'); else { n = document.createElement('input'); n.type = ['date', 'time', 'number', 'email', 'tel', 'password', 'range', 'checkbox'].includes(f.type) ? f.type : 'text'; }
-            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); if (f.type === 'time') aaTimePicker(n, f); if (f.type === 'location') attachLocationAutocomplete(n, c => { selectedCoords = c; aaSaveDraft(); }); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
+            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); aaBindCleanControl(n, f); if (f.type === 'time') aaTimePicker(n, f); if (f.type === 'location') attachLocationAutocomplete(n, c => { selectedCoords = c; aaSaveDraft(); }); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
         }
         const help = document.createElement('p'); help.className = 'note'; w.append(help); updates.push(() => { l.textContent = translations().label || f.label || f.key; help.textContent = translations().help || f.help || ''; }); fields.push({ f, w, updates });
     }
@@ -992,10 +1018,10 @@ function aaChooseDelivery() {
     let chosen = '';
     const defaultOption = options.find(o => o.is_default === true) || options.find(o => Number(o.seconds) === 0) || options[0];
     for (const option of options) {
-        const button = document.createElement('button'); button.type = 'button'; button.textContent = option.seconds ? aaDeliveryDuration(option.seconds, lang) : labels[1]; button.setAttribute('aria-pressed', 'false');
+        const button = document.createElement('button'); button.type = 'button'; const content = document.createElement('span'); content.className = 'aa-delivery-content'; const title = document.createElement('span'); title.className = 'aa-delivery-title'; title.textContent = option.seconds ? aaDeliveryDuration(option.seconds, lang) : labels[1]; content.append(title); button.append(content); button.setAttribute('aria-pressed', 'false');
         button.onclick = () => { chosen = option.id; next.disabled = false; for (const el of list.children) { el.classList.toggle('is-selected', el === button); el.setAttribute('aria-pressed', String(el === button)); } };
-        if (option.is_default === true) { const tag = document.createElement('small'); tag.className = 'aa-delivery-description'; tag.textContent = ({ ta: 'இயல்புநிலை', ml: 'ഡിഫോൾട്ട്' })[lang] || 'Default'; tag.style.fontWeight = '700'; button.append(tag); }
-        if (option.text) { const desc = document.createElement('small'); desc.className = 'aa-delivery-description'; desc.textContent = option.text; button.append(desc); }
+        if (option.is_default === true) { const tag = document.createElement('small'); tag.className = 'aa-delivery-description'; tag.textContent = ({ ta: 'இயல்புநிலை', ml: 'ഡിഫോൾട്ട്' })[lang] || 'Default'; tag.style.fontWeight = '700'; content.append(tag); }
+        if (option.text) { const desc = document.createElement('small'); desc.className = 'aa-delivery-description'; desc.textContent = option.text; content.append(desc); }
         list.append(button);
         if (option === defaultOption) button.click();
     }
@@ -1272,6 +1298,7 @@ $('f').onsubmit = async e => {
         if (!$('lang').value) { aaLanguagePopup(); return; }
         if (wizard && step < fields.length - 1) { $('wizardNext').click(); return; }
         if (aaLocationValidationBusy) return;
+        if (!e.restore) for (const {f,w} of fields) w.querySelectorAll('input,textarea').forEach(n => aaCleanControl(n,f));
         if (!selectedCoords && !e.restore) {
             aaLocationValidationBusy = true;
             const button = $('generate'), wasDisabled = button.disabled;

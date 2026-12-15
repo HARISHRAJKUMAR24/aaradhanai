@@ -88,11 +88,11 @@ if (session_name() !== SESSION_NAME) {
 
 $now = time();
 
-// Idle timeout: 30 minutes.
-// Absolute timeout: 2 hours.
+// Idle timeout: 8 hours.
+// Absolute timeout: 24 hours.
 
-$idleTimeout = 1800;
-$absoluteTimeout = 7200;
+$idleTimeout = 28800;
+$absoluteTimeout = 86400;
 
 if (
     !isset($_SESSION['astro_created']) ||

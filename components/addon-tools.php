@@ -648,7 +648,79 @@ function addonToolStyles(): void
 @media (max-width: 479px) {
 
     .at-grid {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .at-card {
+        max-width: none;
+        min-width: 0;
+        border-radius: 12px;
+    }
+
+    .at-media {
+        margin: 6px 6px 0;
+        border-radius: 8px;
+    }
+
+    .at-media.has-image {
+        display: block;
+        position: relative;
+        aspect-ratio: 16 / 9;
+        min-height: 0;
+        max-height: none;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .at-media.has-image .at-tool-image {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        margin: 0;
+        padding: 0;
+    }
+
+    .at-body {
+        padding: 9px;
+        gap: 7px;
+        font-size: 11px;
+    }
+
+    .at-title-row {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .at-title-row strong {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+
+    .at-price {
+        font-size: 10px;
+    }
+
+    .at-body > span {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .at-card .at-cta {
+        min-height: 36px;
+        padding: 7px 8px;
+        font-size: 11px;
+        gap: 4px;
+        box-sizing: border-box;
+    }
+
+    .at-cta span:last-child {
+        flex-shrink: 0;
     }
 
     .at-list,
