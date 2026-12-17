@@ -6,18 +6,16 @@ require_once __DIR__ . '/config/customer-auth.php';
 require_once __DIR__ . '/components/astro-domains.php';
 require_once __DIR__ . '/components/addon-tools.php';
 $customer = caUser($db);
-$siteName = trim((string) getSiteSetting('site_name', '')) ?: 'Astrology';
-astroDomainStyles();
+$siteName = trim((string) getSiteSetting('site_name', '')) ?: 'ஆராதனை';
+$rows = $db->query("SELECT name,slug,short_description,main_image FROM astro_domains WHERE status=1 AND publish_status='published' ORDER BY id DESC")->fetchAll();
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="ta">
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <?php $aaSeoPage = ['kind' => 'site', 'title' => $siteName . ' | Astrology services', 'description' => 'Explore traditional Vedic astrology predictions and free astrology tools.'];
-    require __DIR__ . '/includes/seo-header.php';
-    unset($aaSeoPage); ?>
+    <?php $aaSeoPage = ['kind'=>'site','title'=>$siteName . ' | ஜோதிடப் பலன்கள்','description'=>'பாரம்பரிய வேத ஜோதிடப் பலன்களையும் இலவச ஜோதிடக் கருவிகளையும் அறிந்துகொள்ளுங்கள்.']; require __DIR__ . '/includes/seo-header.php'; unset($aaSeoPage); ?>
     <link rel="icon" href="<?= h(customerFavicon()) ?>">
     <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/style.css">
     <style>
@@ -602,8 +600,14 @@ astroDomainStyles();
             font-weight: var(--aa-button-weight);
             box-shadow: 0 3px 0 var(--aa-button-shadow)
         }
+
+        
     </style>
+<?php astroDomainStyles(); ?>
     <?php addonToolStyles(); ?>
+    <!-- Homepage hero assets: load in HEAD, not at the bottom. -->
+    <link rel="stylesheet" href="<?= h(rtrim(SITE_URL, '/')) ?>/assets/css/section-hero.css?v=1">
+    <script defer src="<?= h(rtrim(SITE_URL, '/')) ?>/assets/js/section-hero.js?v=1"></script>
 </head>
 
 <body>
@@ -612,86 +616,66 @@ astroDomainStyles();
     <!-- Your existing website content -->
     <?php require __DIR__ . '/includes/nav-bar.php'; ?>
 
-    <?php wb_section('custom'); ?>
+    <?php require __DIR__ . '/sections/section-hero.php'; ?>
 
     <main class="wrap">
 
-        <section class="aa-astro-section" id="services">
+<section class="aa-astro-section" id="services">
 
-            <div class="container mx-auto max-w-7xl px-4 md:px-10">
+    <div class="container mx-auto max-w-7xl px-4 md:px-10">
 
-                <div class="aa-astro-section-heading">
+        <div class="aa-astro-section-heading">
 
-                    <h2>Explore Our Predictions</h2>
+            <h2>உங்களுக்கான ஜோதிடப் பலன்கள்</h2>
 
-                    <p>
-                        Discover personalized insights through
-                        traditional Vedic astrology.
-                    </p>
+            <p>
+                பாரம்பரிய வேத ஜோதிடத்தின் அடிப்படையில் உங்கள் வாழ்க்கை தொடர்பான பலன்களை அறிந்துகொள்ளுங்கள்.
+            </p>
 
-                </div>
+        </div>
 
-                <div class="aa-astro-grid">
+        <div class="aa-astro-grid">
 
-                    <?php
+            <?php
 
-                    $domains = getAstroDomains();
+            $domains = getAstroDomains();
 
-                    foreach ($domains as $domain) {
+            foreach ($domains as $domain) {
 
-                        echo getAstroDomainHtml($domain);
-                    }
+                echo getAstroDomainHtml($domain);
 
-                    ?>
+            }
 
-                </div>
+            ?>
 
-            </div>
+        </div>
 
-        </section>
-        <section class="at-directory-section" id="addon-tools">
-            <h2>Explore Our Astrology Tools</h2>
+    </div>
 
-            <div class="at-grid">
-                <?php foreach (getAddonTools() as $tool) echo getAddonToolHtml($tool); ?>
-            </div>
-        </section>
-        <section class="at-directory-section" id="addon-directory" style="padding-bottom:0;min-height:0">
-            <h2>All Astrology Tools</h2>
-            <?= getAddonToolsList(getAddonTools()) ?>
-        </section>
+</section>
+    <section class="at-directory-section" id="addon-tools">
+        <h2>இலவச ஜோதிடக் கருவிகள்</h2>
+        
+        <div class="at-grid">
+            <?php
+                $aaHomeTools = getAddonTools();
+                foreach ($aaHomeTools as $tool) {
+                    echo strtr(getAddonToolHtml($tool), [
+                        '<span>Explore Tool</span>' => '<span>பயன்படுத்துங்கள்</span>',
+                        '<small class="at-price">Free</small>' => '<small class="at-price">இலவசம்</small>'
+                    ]);
+                }
+            ?>
+        </div>
+    </section>
+    <section class="at-directory-section" id="addon-directory" style="padding-bottom:0;min-height:0">
+        <h2>அனைத்து ஜோதிடக் கருவிகளும்</h2>
+        <?= getAddonToolsList($aaHomeTools) ?>
+    </section>
     </main>
 
     <?php require __DIR__ . '/includes/footer.php'; ?>
-    <script>
-        (() => {
-            function goToServices() {
-                const target = document.getElementById('services');
-                if (!target) return;
-                const header = document.querySelector('.top');
-                const offset = (header ? header.getBoundingClientRect().height : 0) + 16;
-                const top = target.getBoundingClientRect().top + window.scrollY - offset;
-                window.scrollTo({
-                    top: Math.max(0, top),
-                    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-                });
-            }
-            document.querySelectorAll('.rv-hero .rv-button').forEach(button => {
-                button.setAttribute('role', 'button');
-                button.tabIndex = 0;
-                button.style.cursor = 'pointer';
-                button.addEventListener('click', goToServices);
-                button.addEventListener('keydown', event => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        goToServices();
-                    }
-                });
-            });
-        })();
-    </script>
-
-    <script src="<?= h(rtrim(SITE_URL, '/')) ?>/assets/js/utm-tracking.js"></script>
+<script src="<?= h(rtrim(SITE_URL, '/')) ?>/assets/js/utm-tracking.js"></script>
 </body>
 
 </html>

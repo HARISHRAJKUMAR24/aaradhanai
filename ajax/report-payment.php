@@ -21,7 +21,7 @@ header('X-Content-Type-Options: nosniff');
 // Set false after resolving the issue.
 // ==========================================
 
-$paymentDebug = true;
+$paymentDebug = false;
 
 $stage = 'bootstrap';
 $action = '';
@@ -454,12 +454,7 @@ try {
 
             $stage = 'create_find_existing_report';
 
-            $old = rpByDob(
-                $db,
-                $c,
-                $d,
-                $dob
-            );
+            $old = aaGlobalMulti($d) ? aaGlobalFind($db, $c, $d, $json, $x['language']) : rpByDob($db, $c, $d, $dob);
 
             if ($old) {
 

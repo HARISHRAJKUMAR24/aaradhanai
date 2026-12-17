@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/customer-auth.php';
+require_once __DIR__.'/astro-global.php';
 // A report-only trusted-browser credential; never authenticates a customer.
 function rpDeviceName(array $c): string { return 'aa_report_device_'.(int)$c['id']; }
 function rpCookiePath(): string { return rtrim(parse_url(SITE_URL,PHP_URL_PATH)?:'/','/').'/'; }
@@ -50,6 +51,7 @@ function rpApi(string $path,?array $data=null): array {
     if ($code<200||$code>=300||!is_array($v)) {error_log('Razorpay HTTP status: '.$code); throw new RuntimeException('Payment service unavailable');} return $v;
 }
 function rpInput(array $d,$input,$lang): string {
+    if (aaGlobalMulti($d)) return aaGlobalInput($d,$input,$lang);
     if (!is_array($input)||!is_string($lang)||!in_array($lang,json_decode($d['languages'],true)??[],true)) throw new RuntimeException('Invalid report details');
     $allowed=['birth_coordinates','birth_time_mode'];
     foreach(json_decode($d['form_config'],true)??[] as $f){
@@ -77,19 +79,21 @@ function rpDob(array $d,array $input): string {
     }
     throw new InvalidArgumentException('Configure a birth date field.');
 }
-// Reports are found only inside the caller's own authorization scope (customer + domain + owner_hash).
-// A database failure throws; it is never reported as "no report".
-// The customer (one row per mobile number) + domain + date of birth identify the report, so the
-// same mobile number and DOB open the same report from ANY browser. When the report was created in
-// another browser, it is attached to this browser's trusted-device credential here, so every other
-// owner check (rpFind, prediction, payment) keeps working unchanged.
+// For multi-person DOB lookup, return only an unambiguous existing report in the authenticated customer scope.
 function rpByDob(PDO $db,array $c,array $d,string $dob): ?array {
+    $multi=aaGlobalMulti($d);
+    $match=null;
     $q=$db->prepare("SELECT * FROM customer_astro_reports WHERE customer_id=? AND astro_domain_id=? ORDER BY (subscription_status=1 AND payment_status IN ('paid','free')) DESC,id DESC");
     $q->execute([$c['id'],$d['id']]);
     while ($r=$q->fetch(PDO::FETCH_ASSOC)) {
-        try { if (rpDob($d,json_decode($r['input_json'],true,32,JSON_THROW_ON_ERROR))===$dob) return rpAdopt($db,$c,$r); } catch (Throwable $e) { continue; }
+        try {
+            if (rpDob($d,json_decode($r['input_json'],true,32,JSON_THROW_ON_ERROR))!==$dob) continue;
+        } catch (Throwable $e) { continue; }
+        if (!$multi) return rpAdopt($db,$c,$r);
+        if ($match!==null) return null; // Same DOB has multiple reports; require complete comparison input.
+        $match=$r;
     }
-    return null;
+    return $match!==null ? rpAdopt($db,$c,$match) : null;
 }
 function rpAdopt(PDO $db,array $c,array $r): array {
     $owner=rpOwner($c);

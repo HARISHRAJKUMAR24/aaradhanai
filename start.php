@@ -2,6 +2,7 @@
 require_once __DIR__ . '/config/autoload.php';
 require_once __DIR__ . '/config/website-theme.php';
 require_once __DIR__ . '/config/customer-auth.php';
+require_once __DIR__ . '/config/google-phone.php';
 require_once __DIR__ . '/components/astro-domains.php';
 $slug = is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '';
 $d = customerFindAstroDomain($db, $slug);
@@ -81,15 +82,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         if (($_POST['action'] ?? '') !== 'google') throw new RuntimeException('Unsupported action');
-        if (!is_string($_POST['credential'] ?? null)) throw new RuntimeException('Invalid credential');
-        $v = caGoogle($_POST['credential']);
-        unset($_SESSION['ca_nonce']);
-        $s = $db->prepare('INSERT INTO customers(google_sub,email,name) VALUES(?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)');
-        $s->execute([$v['sub'], $v['email'], mb_substr((string)($v['name'] ?? ''), 0, 200)]);
-        $id = (int)$db->lastInsertId();
-        $s = $db->prepare('SELECT status FROM customers WHERE id=?');
-        $s->execute([$id]);
-        if ((int)$s->fetchColumn() !== 1) throw new RuntimeException('Account unavailable');
+        if (!is_string($_POST['credential'] ?? null)) throw new RuntimeException('Invalid code');
+        $v = caGoogleCode($_POST['credential']);
+        $id = caGoogleSave($db, $v);
         caLogin($db, $id, true);
         header('Location: ' . $plan, true, 303);
         exit;
@@ -977,9 +972,9 @@ $suggestions = getAstroDomains('available', 4, $d['slug'], true);
                     <p id="mobileError" class="mobile-error" role="alert" <?= $mobileError === '' ? 'hidden' : '' ?>><?= h($mobileError) ?></p>
                     <button class="cta" type="submit">Continue to prediction &rarr;</button>
                 </form>
-                <div class="divider">OR CONTINUE WITH</div>
-                <div id="googleButton"></div>
-                <form id="googleForm" method="post"><input type="hidden" name="action" value="google"><input type="hidden" name="csrf" value="<?= h($_SESSION['astro_customer_csrf']) ?>"><input type="hidden" name="credential" id="credential"></form>
+                <!-- <div class="divider">OR CONTINUE WITH</div>
+                <div id="googleButton"><button type="button" id="googleCodeButton" disabled style="background:#fff;color:#202124;border:1px solid #dadce0;border-radius:5px;padding:12px 24px;font:600 14px system-ui;cursor:pointer">Continue with Google</button></div><p class="muted">Google sign-in requests your name, email and available phone number for your account. Phone access is optional.</p>
+                <form id="googleForm" method="post"><input type="hidden" name="action" value="google"><input type="hidden" name="csrf" value="<?= h($_SESSION['astro_customer_csrf']) ?>"><input type="hidden" name="credential" id="credential"></form> -->
 
             </div>
 
@@ -1005,34 +1000,24 @@ $suggestions = getAstroDomains('available', 4, $d['slug'], true);
     <?php require __DIR__ . '/includes/footer.php'; ?>
     <script>
         function initGoogle() {
-            google.accounts.id.initialize({
+            const button = document.getElementById('googleCodeButton');
+            const client = google.accounts.oauth2.initCodeClient({
                 client_id: <?= json_encode(CUSTOMER_GOOGLE_CLIENT_ID) ?>,
-                nonce: <?= json_encode($_SESSION['ca_nonce']) ?>,
+                scope: 'openid email profile https://www.googleapis.com/auth/user.phonenumbers.read',
+                ux_mode: 'popup',
                 callback: async r => {
-
+                    if (!r.code || r.error) { button.disabled = false; return; }
                     if (typeof window.utm_tracking === 'function') {
-
-                        await Promise.race([window.utm_tracking(
-                            'google_login_click',
-                            'Continue with Google', {
-                                section: 'customer_login',
-                                status: 'credential_received'
-                            }
-                        ), new Promise(resolve => setTimeout(resolve, 3000))]);
-
+                        try { await Promise.race([window.utm_tracking('google_login_click','Continue with Google',{section:'customer_login',status:'credential_received'}),new Promise(resolve=>setTimeout(resolve,3000))]); } catch (_) {}
                     }
-
                     if (typeof window.aaUtmLoginPending === 'function') window.aaUtmLoginPending();
-                    document.getElementById('credential').value = r.credential;
-
+                    document.getElementById('credential').value = r.code;
                     document.getElementById('googleForm').submit();
-                }
+                },
+                error_callback: () => { button.disabled = false; }
             });
-            google.accounts.id.renderButton(document.getElementById('googleButton'), {
-                theme: 'outline',
-                size: 'large',
-                text: 'continue_with'
-            });
+            button.disabled = false;
+            button.addEventListener('click', () => { button.disabled = true; client.requestCode(); });
         }
     </script>
     <script src="https://accounts.google.com/gsi/client" async defer onload="initGoogle()"></script>

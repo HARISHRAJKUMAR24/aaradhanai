@@ -101,6 +101,11 @@ $freshLogin = false;
 if (!$reportMode) unset($_SESSION['aa_login_dob_prompt']);
 if (!$reportMode && !$editMode) {
     try {
+        // A selected multi-person report retains its existing authorized session route.
+        if (aaGlobalMulti($d) && ($remembered=rpRemembered($d))) {
+            try { $saved=rpFind($db,$customer,$remembered,(int)$d['id']); } catch(Throwable $e) { $saved=null; }
+            if ($saved) { header('Location: '.$cleanReportUrl,true,302); exit; }
+        }
         $savedPref = rpPrefLoad($db, $customer, $d);
         // Reuse an unambiguous preference from the same authenticated owner.
         if (empty($savedPref['dob'])) {
@@ -1054,7 +1059,19 @@ if ($reportMode && !empty($customerDuration['expired'])) {
         @media print {
             .aa-plan #aaLanguageToolbar { display: none !important; }
         }
-    </style>
+    
+    #aaComparisonProfiles[hidden] { display:none !important; }
+    #aaComparisonProfiles { display:grid; gap:16px; margin:16px 0; min-width:0; }
+    #aaComparisonProfiles .aa-compare-person { min-width:0; }
+    #aaComparisonProfiles .aa-compare-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:12px 0 18px; }
+    #aaComparisonProfiles .aa-compare-field { border:1px solid var(--astro-border,#e5d6bd); border-radius:10px; padding:10px 12px; min-width:0; }
+    #aaComparisonProfiles .aa-compare-field small { display:block; opacity:.8; font-size:12px; margin-bottom:4px; }
+    #aaComparisonProfiles .aa-compare-field strong { display:block; overflow-wrap:anywhere; }
+    #aaComparisonProfiles .aa-compare-note { margin:10px 0 0; font-size:12px; opacity:.8; }
+    #aaComparisonProfiles .charts > div { min-width:0; }
+    @media(max-width:700px) { #aaComparisonProfiles .aa-compare-fields {grid-template-columns:repeat(2,minmax(0,1fr));} }
+    @media(max-width:360px) { #aaComparisonProfiles .aa-compare-fields {grid-template-columns:1fr;} }
+</style>
     <link rel="stylesheet" href="<?= h(SITE_URL) ?>/assets/css/prediction-royal.css?v=cosmic-3">
 </head>
 
@@ -1137,6 +1154,7 @@ if ($reportMode && !empty($customerDuration['expired'])) {
                 <div class="note" style="color:#ead9c7"><span id="reportDomain"></span></div>
                 <div id="cvn" style="font-size:22px;color:var(--gl);margin-top:12px"></div>
             </div>
+            <div id="aaComparisonProfiles" hidden></div>
             <div class="technical">
                 <h2 class="report-section-title">Birth chart &amp; calculation details</h2>
                 <section class="panel chart-detail">
@@ -1213,7 +1231,7 @@ if ($reportMode && !empty($customerDuration['expired'])) {
     <script id="astroConfig" type="application/json">
         <?= json_encode(['config' => $config, 'deliveryOptions' => $deliveryOptions, 'expiryTimestamp' => $customerDuration['expiry_timestamp'] ?? null, 'reportMode' => $reportMode, 'reportId' => $reportId, 'editMode' => $editMode, 'freshLogin' => $freshLogin, 'preferenceEndpoint' => $base . '/ajax/report-preferences.php', 'languageScope' => (string)$d['id'], 'draftScope' => hash('sha256', rpOwner($customer) . ':' . $d['id']), 'homeUrl' => $base . '/', 'reportUrl' => $base . '/report/' . rawurlencode($slug), 'paymentEndpoint' => SITE_URL . '/ajax/report-payment.php', 'slug' => $d['slug'], 'free' => (int)$d['is_free'] === 1, 'csrf' => $_SESSION['astro_customer_csrf'], 'endpoint' => SITE_URL . '/ajax/prediction.php?slug=' . rawurlencode($d['slug'])], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>
     </script>
-    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=form-time-22" defer></script>
+    <script src="<?= h(SITE_URL) ?>/assets/js/horoscope.js?v=global-profiles-2" defer></script>
 </body>
 
 </html>

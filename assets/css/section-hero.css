@@ -1,0 +1,767 @@
+.aa-cel-wrapper {
+    display:block;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    font-family:inherit;
+    container-type:inline-size;
+    container-name:aacelhero;
+}
+.aa-cel-hero {
+    position:relative;
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:stretch;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    overflow:hidden;
+    isolation:isolate;
+    box-sizing:border-box;
+    background:radial-gradient(ellipse at 78% 45%,#713a40 0%,#481923 38%,#280c17 75%,#190811 100%);
+    color:#50151f;
+    font-family:inherit;
+}
+.aa-cel-hero * {
+    box-sizing:border-box;
+}
+.aa-cel-hero .aa-cel-content {
+    position:relative;
+    flex:1 1 430px;
+    width:auto;
+    min-width:0;
+    max-width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:clamp(28px,4vw,60px);
+    padding-right:clamp(45px,6vw,90px);
+    z-index:3;
+    background:radial-gradient(ellipse at 85% 30%,#ead29a 0%,#d9b975 38%,#b28a42 88%);
+    border-top-left-radius:0 !important;
+    border-top-right-radius:15% 48% !important;
+    border-bottom-right-radius:32% 52% !important;
+    border-bottom-left-radius:0 !important;
+    border-right:2px solid #f7df9f !important;
+    border-bottom:0 !important;
+    box-shadow:8px 0 35px #1e081522;
+}
+.aa-cel-content-inner {
+    position:relative;
+    width:100%;
+    max-width:530px;
+    min-width:0;
+    text-align:left;
+    font-family:inherit;
+    animation:aaCelReveal 1s ease both;
+}
+.aa-cel-brand {
+    font-family:inherit;
+    font-size:clamp(15px,2vw,20px);
+    font-weight:700;
+    letter-spacing:4px;
+    color:#50151f;
+    margin:0 0 22px;
+    overflow-wrap:anywhere;
+}
+.aa-cel-eyebrow {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family:inherit;
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:1.5px;
+    color:#65401f;
+    line-height:1.6;
+    margin:0 0 24px;
+}
+.aa-cel-line {
+    display:block;
+    width:26px;
+    height:1px;
+    background:#805326;
+    flex-shrink:0;
+}
+.aa-cel-heading {
+    font-family:inherit;
+    font-size:clamp(20px,2vw,26px);
+    font-weight:500;
+    line-height:1.1;
+    letter-spacing:0;
+    color:#50151f;
+    margin:0 0 24px;
+    padding:0;
+}
+.aa-cel-heading span {
+    display:block;
+}
+.aa-cel-white {
+    color:#fff9e9;
+}
+.aa-cel-italic {
+    font-style:italic;
+}
+.aa-cel-description {
+    font-family:inherit;
+    font-size:14px;
+    line-height:1.85;
+    font-weight:400;
+    color:#49301d;
+    max-width:440px;
+    margin:0 0 28px;
+}
+.aa-cel-action {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:52px;
+    max-width:100%;
+    background:linear-gradient(145deg,#79303b,#50151f 75%);
+    border:1px solid #f5d797;
+    border-radius:9px;
+    color:#fff8e8;
+    box-shadow:0 5px 0 #301019,0 12px 25px #50151f33;
+    font-family:inherit;
+    font-size:14px;
+    font-weight:600;
+    transition:transform .25s ease;
+}
+.aa-cel-action a,.aa-cel-action .wb-hero-action-link {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:52px;
+    padding:10px 22px;
+    color:#fff8e8;
+    text-decoration:none;
+    font-family:inherit;
+    font-weight:600;
+    white-space:normal;
+    text-align:center;
+}
+.aa-cel-action:hover {
+    transform:translateY(-3px);
+}
+.aa-cel-action:active {
+    transform:translateY(3px);
+}
+.aa-cel-scene {
+    position:relative;
+    flex:1 1 330px;
+    min-width:0;
+    max-width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:36px 24px;
+    min-height:340px;
+    overflow:hidden;
+    isolation:isolate;
+}
+.aa-cel-universe {
+    position:relative;
+    width:100%;
+    max-width:440px;
+    aspect-ratio:1;
+    isolation:isolate;
+}
+.aa-cel-space {
+    position:absolute;
+    inset:0;
+    overflow:hidden;
+    pointer-events:none;
+    z-index:0;
+}
+.aa-cel-nebula {
+    position:absolute;
+    inset:-12%;
+    z-index:0;
+    pointer-events:none;
+    background:radial-gradient(ellipse at 48% 50%,#e9ad6540 0%,#b56c3925 22%,#9d526022 40%,transparent 68%);
+    animation:aaCelNebula 9s ease-in-out infinite;
+}
+.aa-cel-halo {
+    position:absolute;
+    inset:20%;
+    z-index:0;
+    border-radius:50%;
+    pointer-events:none;
+    background:radial-gradient(circle,#ffe7a844 0%,#e6b86622 40%,transparent 72%);
+    box-shadow:0 0 60px #dca95733;
+    animation:aaCelNebula 7s ease-in-out infinite;
+}
+.aa-cel-logo-float {
+    position:absolute;
+    top:25%;
+    left:25%;
+    width:50%;
+    aspect-ratio:1;
+    z-index:20;
+    isolation:isolate;
+    opacity:1;
+    filter:none;
+    mix-blend-mode:normal;
+    transform-style:flat;
+    animation:aaCelLogoFloat 7s ease-in-out infinite;
+}
+.aa-cel-logo-frame {
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    height:100%;
+    padding:4%;
+    border:2px solid #fff0bc;
+    border-radius:50%;
+    background:linear-gradient(145deg,#fff4c9 0%,#e8c77f 38%,#bc9146 70%,#f5d997 100%);
+    box-shadow:0 5px 0 #9d7131,0 8px 0 #765022,0 15px 24px #16070e66,0 0 24px #f5d79733,inset 0 0 0 2px #fff4cf88;
+    isolation:isolate;
+    opacity:1;
+    filter:none;
+    mix-blend-mode:normal;
+}
+.aa-cel-logo-inner {
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    height:100%;
+    padding:2%;
+    border:1px solid #fff5d4;
+    border-radius:50%;
+    background:#c49a4c;
+    overflow:hidden;
+    isolation:isolate;
+    opacity:1;
+    filter:none;
+    mix-blend-mode:normal;
+}
+.aa-cel-logo {
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    height:100%;
+    border-radius:50%;
+    overflow:hidden;
+    isolation:isolate;
+    z-index:30;
+    background:#381b12;
+    opacity:1;
+    filter:none;
+    mix-blend-mode:normal;
+}
+.aa-cel-logo img,.aa-cel-logo .wb-dynamic-logo {
+    position:relative !important;
+    display:block !important;
+    width:100% !important;
+    height:100% !important;
+    max-width:100% !important;
+    max-height:100% !important;
+    object-fit:contain !important;
+    border-radius:50% !important;
+    margin:0 !important;
+    padding:0 !important;
+    opacity:1 !important;
+    filter:none !important;
+    backdrop-filter:none !important;
+    mix-blend-mode:normal !important;
+    transform:none !important;
+    animation:none !important;
+    box-shadow:none !important;
+    z-index:40;
+}
+.aa-cel-logo::before,.aa-cel-logo::after,.aa-cel-logo-inner::before,.aa-cel-logo-inner::after,.aa-cel-logo-frame::before,.aa-cel-logo-frame::after {
+    display:none !important;
+    content:none !important;
+}
+.aa-cel-saturn {
+    position:absolute;
+    top:8%;
+    right:5%;
+    width:29%;
+    aspect-ratio:1;
+    z-index:3;
+    animation:aaCelSaturnFloat 9s ease-in-out infinite;
+}
+.aa-cel-saturn-body {
+    position:absolute;
+    inset:8%;
+    border-radius:50%;
+    background:radial-gradient(circle at 29% 22%,#fff1c5 0%,#e7c181 20%,#b98a47 45%,#79502d 70%,#30141b 95%);
+    box-shadow:inset -8px -12px 20px #260d1c66,0 0 24px #f5d79733;
+}
+.aa-cel-saturn-ring {
+    position:absolute;
+    top:35%;
+    left:-30%;
+    width:160%;
+    height:30%;
+    border:5px double #e7c184;
+    border-radius:50%;
+    transform:rotate(-28deg);
+    box-shadow:0 0 9px #f5d79744,inset 0 0 6px #f5d79733;
+}
+.aa-cel-jupiter {
+    position:absolute;
+    bottom:11%;
+    left:4%;
+    width:25%;
+    aspect-ratio:1;
+    z-index:3;
+    border-radius:50%;
+    background:radial-gradient(circle at 28% 23%,#fff1c866,transparent 40%),linear-gradient(155deg,#e4c58d 0%,#a8733d 18%,#edc78d 26%,#9a5b32 39%,#e5b77c 48%,#be8c50 58%,#6c3829 76%,#32131b 100%);
+    box-shadow:inset -12px -15px 25px #260d1c99,0 0 28px #d6a45c33;
+    animation:aaCelJupiterFloat 11s ease-in-out infinite;
+}
+.aa-cel-moon {
+    position:absolute;
+    top:13%;
+    left:12%;
+    width:15%;
+    aspect-ratio:1;
+    z-index:3;
+    border-radius:50%;
+    background:radial-gradient(circle at 26% 25%,#fff1c7,#d6b178 35%,#9b7148 60%,#3d1b24 90%);
+    box-shadow:inset -5px -6px 12px #35131e55,0 0 16px #e8bc6544;
+    animation:aaCelMoonFloat 8s ease-in-out infinite;
+}
+.aa-cel-small-planet {
+    position:absolute;
+    bottom:13%;
+    right:13%;
+    width:11%;
+    aspect-ratio:1;
+    z-index:3;
+    border-radius:50%;
+    background:radial-gradient(circle at 27% 22%,#ffdda1,#b57642 40%,#6c332c 70%,#35131e);
+    box-shadow:0 0 18px #f5d79722;
+    animation:aaCelMoonFloat 10s ease-in-out infinite;
+}
+.aa-cel-light {
+    position:absolute;
+    z-index:2;
+    width:4px;
+    height:4px;
+    border-radius:50%;
+    background:#fff7dd;
+    box-shadow:0 0 8px 2px #f5d79788,0 0 20px #f5d797;
+    animation:aaCelTwinkle 5s ease-in-out infinite;
+}
+.aa-cel-light-one {
+    top:25%;
+    left:3%;
+}
+.aa-cel-light-two {
+    bottom:26%;
+    right:2%;
+    animation-delay:1.5s;
+}
+.aa-cel-light-three {
+    top:3%;
+    left:48%;
+    animation-delay:3s;
+}
+.aa-cel-shadow {
+    position:absolute;
+    bottom:3%;
+    left:28%;
+    width:44%;
+    height:18px;
+    z-index:1;
+    border-radius:50%;
+    background:#10050b88;
+    filter:blur(16px);
+    animation:aaCelShadow 7s ease-in-out infinite;
+}
+.aa-cel-star {
+    position:absolute;
+    width:2px;
+    height:2px;
+    border-radius:50%;
+    background:#fff3d1;
+    box-shadow:0 0 7px #f5d797;
+    animation:aaCelTwinkle 4s ease-in-out infinite;
+}
+@keyframes aaCelReveal {
+    from {
+    opacity:0;
+    transform:translateY(16px);
+}
+to {
+    opacity:1;
+    transform:translateY(0);
+}
+
+}
+@keyframes aaCelLogoFloat {
+    0%,100% {
+    transform:translateY(0);
+}
+50% {
+    transform:translateY(-12px);
+}
+
+}
+@keyframes aaCelSaturnFloat {
+    0%,100% {
+    transform:translateY(0) rotate(-5deg);
+}
+50% {
+    transform:translateY(-12px) rotate(5deg);
+}
+
+}
+@keyframes aaCelJupiterFloat {
+    0%,100% {
+    transform:translate(0,0);
+}
+50% {
+    transform:translate(8px,-10px);
+}
+
+}
+@keyframes aaCelMoonFloat {
+    0%,100% {
+    transform:translateY(0);
+}
+50% {
+    transform:translateY(-9px);
+}
+
+}
+@keyframes aaCelNebula {
+    0%,100% {
+    opacity:.6;
+    transform:scale(.96);
+}
+50% {
+    opacity:1;
+    transform:scale(1.05);
+}
+
+}
+@keyframes aaCelTwinkle {
+    0%,100% {
+    opacity:.2;
+    transform:scale(.8);
+}
+50% {
+    opacity:.95;
+    transform:scale(1.25);
+}
+
+}
+@keyframes aaCelShadow {
+    0%,100% {
+    opacity:.65;
+    transform:scale(1);
+}
+50% {
+    opacity:.35;
+    transform:scale(.8);
+}
+
+}
+@media(max-width:759px) {
+    .aa-cel-hero {
+    flex-direction:column;
+}
+.aa-cel-hero .aa-cel-content {
+    flex:1 1 100%;
+    width:100%;
+    padding:32px 20px 48px;
+    border-top-left-radius:0 !important;
+    border-top-right-radius:0 !important;
+    border-bottom-right-radius:50% 35px !important;
+    border-bottom-left-radius:50% 35px !important;
+    border-right:0 !important;
+    border-bottom:2px solid #f7df9f !important;
+}
+.aa-cel-content-inner {
+    text-align:center;
+}
+.aa-cel-brand {
+    font-size:16px;
+    margin-bottom:16px;
+}
+.aa-cel-eyebrow {
+    justify-content:center;
+    font-size:9px;
+    margin-bottom:18px;
+}
+.aa-cel-heading {
+    font-size:clamp(19px,2.5vw,23px);
+    line-height:1.12;
+    margin-bottom:18px;
+}
+.aa-cel-description {
+    font-size:14px;
+    line-height:1.75;
+    margin:0 auto 22px;
+}
+.aa-cel-scene {
+    flex:1 1 100%;
+    width:100%;
+    min-height:0;
+    padding:24px 18px 28px;
+}
+.aa-cel-universe {
+    width:90%;
+    max-width:340px;
+}
+.aa-cel-saturn-ring {
+    border-width:3px;
+}
+
+}
+.aa-cel-space:before,.aa-cel-space:after {
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:radial-gradient(1px 1px at 12px 18px,#fff 99%,transparent),radial-gradient(1px 1px at 43px 62px,#f5d797 99%,transparent),radial-gradient(2px 2px at 79px 31px,#fff4ce 99%,transparent),radial-gradient(1px 1px at 101px 87px,#fff 99%,transparent);
+    background-size:113px 97px;
+    animation:aaCelTwinkle 5s infinite alternate
+}
+.aa-cel-space:after {
+    background-size:157px 131px;
+    background-position:38px 51px;
+    animation-delay:-2s
+}
+.aa-cel-shoot {
+    position:absolute;
+    width:110px;
+    height:2px;
+    background:linear-gradient(90deg,transparent,#f5d79788,#fff8e7);
+    border-radius:50%;
+    opacity:0;
+    animation:aaCelMeteor 6s linear infinite
+}
+@keyframes aaCelMeteor {
+    0%,55% {
+    opacity:0;
+    transform:translate(-40px,-28px) rotate(35deg)
+}
+60% {
+    opacity:1
+}
+78%,100% {
+    opacity:0;
+    transform:translate(260px,182px) rotate(35deg)
+}
+
+}
+@media(prefers-reduced-motion:reduce) {
+    .aa-cel-hero *,.aa-cel-space:before,.aa-cel-space:after {
+    animation:none!important
+}
+.aa-cel-shoot {
+    display:none
+}
+
+}
+ .aa-cel-heading  {
+     letter-spacing:0;
+     font-size:clamp(20px,2vw,26px);
+     line-height:1.45;
+     
+}
+ .aa-cel-eyebrow  {
+     letter-spacing:0;
+     font-size:12px;
+     
+}
+ @media(max-width:759px) {
+     .aa-cel-heading  {
+     font-size:clamp(19px,3.5vw,23px);
+     
+}
+ 
+}
+.aa-cel-hero .aa-cel-action {
+    min-width:220px;
+    max-width:100%;
+    min-height:48px
+}
+.aa-cel-hero .aa-cel-action a,.aa-cel-hero .aa-cel-action button,.aa-cel-hero .aa-cel-action .wb-hero-action-link {
+    display:flex!important;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    min-height:48px;
+    padding:10px 18px!important;
+    color:#fff8e8!important;
+    background:transparent!important;
+    font-size:14px!important;
+    line-height:1.6;
+    opacity:1!important;
+    visibility:visible!important;
+    text-decoration:none!important
+}
+@media(max-width:759px) {
+    .aa-cel-hero .aa-cel-action {
+    min-width:0;
+    width:100%;
+    max-width:320px
+}
+
+}
+
+
+/* Final responsive typography and Tamil call-to-action. */
+#section-hero { width:100%; margin:0; padding:0; }
+#section-hero .aa-cel-content { flex: 1 1 52%; }
+#section-hero .aa-cel-scene { flex: 1 1 48%; }
+#section-hero .aa-cel-heading,
+#section-hero .aa-cel-heading span {
+    font-family: inherit;
+    font-size: clamp(20px, 2.05vw, 26px) !important;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+}
+#section-hero .aa-cel-brand { letter-spacing: 1px; }
+#section-hero .aa-cel-eyebrow { font-size:12px; letter-spacing:0; }
+#section-hero .aa-cel-description { font-size:14px; line-height:1.85; }
+#section-hero .aa-cel-action { width:fit-content; min-width:0; max-width:100%; border-radius:12px; }
+#section-hero .aa-cel-action a {
+    display:inline-flex !important; gap:12px; align-items:center; justify-content:center;
+    width:100%; min-height:52px; padding:12px 22px !important; color:#fff8e8 !important;
+    text-align:center; white-space:normal; border-radius:12px; font-size:14px !important;
+}
+#section-hero .aa-cel-action a:focus-visible { outline:3px solid #fff4cc; outline-offset:3px; }
+#section-hero .aa-cel-logo { color:#ffe9ad; font-size:clamp(14px, 2vw, 24px); font-weight:700; }
+#section-hero .aa-cel-logo [hidden] { display:none !important; }
+#section-hero .aa-cel-star {
+    top:var(--y); left:var(--x); width:var(--size); height:var(--size);
+    animation-delay:var(--delay); animation-duration:var(--duration);
+}
+#section-hero .aa-cel-shoot {
+    top:var(--y); left:var(--x); width:var(--length);
+    animation-delay:var(--delay); animation-duration:var(--duration);
+    filter:drop-shadow(0 0 3px #ffd47e);
+}
+#section-hero .aa-cel-space::before,
+#section-hero .aa-cel-space::after { animation-name:aaCelField; }
+@keyframes aaCelField { 0%,100% { opacity:.32; } 50% { opacity:.85; } }
+#services { scroll-margin-top:var(--aa-home-header-offset, 96px); }
+#services .aa-astro-section-heading,
+#addon-tools > h2, #addon-directory > h2 { text-align:center; }
+#services .aa-astro-section-heading h2,
+#addon-tools > h2, #addon-directory > h2 {
+    color:var(--aa-heading,#50151f); font-family:var(--aa-heading-font,inherit);
+    font-size:clamp(20px,2.4vw,28px); line-height:1.5; font-weight:700;
+    margin-bottom:12px; letter-spacing:0;
+}
+#services .aa-astro-section-heading p { max-width:680px; margin:0 auto; line-height:1.8; }
+#addon-tools .at-cta { line-height:1.6; }
+@media(max-width:759px) {
+    #section-hero .aa-cel-content, #section-hero .aa-cel-scene { flex:none; width:100%; }
+    #section-hero .aa-cel-heading, #section-hero .aa-cel-heading span {
+        font-size:clamp(19px,4.5vw,23px) !important; line-height:1.5;
+    }
+    #section-hero .aa-cel-content { padding:30px 18px 45px; }
+    #section-hero .aa-cel-action { width:100%; max-width:300px; }
+    #section-hero .aa-cel-action a { padding:12px 14px !important; }
+    #section-hero .aa-cel-star:nth-of-type(n+46) { display:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+    #section-hero *, #section-hero *::before, #section-hero *::after { animation:none !important; }
+    #section-hero .aa-cel-shoot { display:none; }
+}
+
+
+/* Original Royal Celestial Universe curve from the public renderer. */
+#section-hero .aa-cel-hero {
+    display: grid !important;
+    grid-template-columns: minmax(0, 56%) minmax(0, 44%);
+    align-items: stretch;
+    min-height: 520px;
+    position: relative !important;
+    overflow: hidden !important;
+}
+#section-hero .aa-cel-hero .aa-cel-content {
+    position: relative !important;
+    width: 100%;
+    padding: clamp(28px, 4vw, 60px);
+    padding-right: clamp(50px, 7vw, 100px);
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    isolation: isolate;
+    z-index: 3;
+}
+#section-hero .aa-cel-hero .aa-cel-content::before {
+    content: "";
+    position: absolute;
+    left: -100%;
+    right: -4%;
+    top: -45%;
+    bottom: -45%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 80% 35%, #ead29a 0%, #d9b975 38%, #b28a42 88%);
+    border: 2px solid #f7df9f;
+    z-index: -1;
+    pointer-events: none;
+}
+#section-hero .aa-cel-hero .aa-cel-scene {
+    width: 100%;
+    min-width: 0;
+    background: transparent !important;
+}
+#section-hero .aa-cel-content-inner { position: relative; z-index: 2; }
+
+@container aacelhero (max-width:759px) {
+
+#section-hero .aa-cel-hero {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+}
+#section-hero .aa-cel-hero .aa-cel-content {
+    width: 100%;
+    padding: 32px 20px 55px !important;
+    background: radial-gradient(ellipse at 80% 35%, #ead29a, #d9b975 38%, #b28a42 88%) !important;
+    border-radius: 0 0 50% 50% / 0 0 8% 8% !important;
+    border-bottom: 2px solid #f7df9f !important;
+}
+#section-hero .aa-cel-hero .aa-cel-content::before { display: none; }
+#section-hero .aa-cel-content-inner { text-align: center; }
+#section-hero .aa-cel-hero .aa-cel-scene { width: 100%; min-height: 0; padding: 24px 18px 28px; }
+#section-hero .aa-cel-universe { width: 90%; max-width: 340px; }
+#section-hero .aa-cel-saturn-ring { border-width: 3px; }
+}
+@media(max-width:759px) {
+
+#section-hero .aa-cel-hero {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+}
+#section-hero .aa-cel-hero .aa-cel-content {
+    width: 100%;
+    padding: 32px 20px 55px !important;
+    background: radial-gradient(ellipse at 80% 35%, #ead29a, #d9b975 38%, #b28a42 88%) !important;
+    border-radius: 0 0 50% 50% / 0 0 8% 8% !important;
+    border-bottom: 2px solid #f7df9f !important;
+}
+#section-hero .aa-cel-hero .aa-cel-content::before { display: none; }
+#section-hero .aa-cel-content-inner { text-align: center; }
+#section-hero .aa-cel-hero .aa-cel-scene { width: 100%; min-height: 0; padding: 24px 18px 28px; }
+#section-hero .aa-cel-universe { width: 90%; max-width: 340px; }
+#section-hero .aa-cel-saturn-ring { border-width: 3px; }
+}
+
+/* First screen: fill viewport below the existing navbar. */
+#section-hero .aa-cel-hero {
+    min-height: calc(100vh - var(--aa-home-header-offset, 96px) + 16px) !important;
+    min-height: calc(100svh - var(--aa-home-header-offset, 96px) + 16px) !important;
+}

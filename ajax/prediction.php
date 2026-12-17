@@ -349,16 +349,24 @@ if (
         $clean['birth_time_mode'] = $approx ? 'approximate' : 'exact';
         $queued = json_decode($report['ai_job_context'] ?? 'null', true);
         $facts = $queued['calculated_data'] ?? $v['calculated_data'] ?? '';
-        $v = ['form_data' => $clean, 'selected_topic' => $selectedTopic, 'language_code' => $languageCode, 'calculated_data' => $approx ? 'Exact chart unavailable; do not infer chart positions.' : (is_string($facts) ? substr($facts, 0, 40000) : ''), 'calculation_source' => 'Unverified browser calculations'];
+        $multi = aaGlobalMulti($d);
+        if ($multi) {
+            $stored = json_decode($report['input_json'], true, 32, JSON_THROW_ON_ERROR);
+            $facts = aaGlobalFacts($d, $stored, $facts);
+            unset($clean['birth_time_mode']);
+        }
+        $v = ['form_data' => $clean, 'selected_topic' => $selectedTopic, 'language_code' => $languageCode, 'calculated_data' => $multi ? $facts : ($approx ? 'Exact chart unavailable; do not infer chart positions.' : (is_string($facts) ? substr($facts, 0, 40000) : '')), 'calculation_source' => 'Approximate unverified browser astronomy; matching rule arithmetic performed by PHP when supported'];
 
         // Name-independent cache identity; report access remains owner scoped.
         $cacheInput = $clean;
         unset($cacheInput['name'], $cacheInput['full_name']);
+        if ($multi) foreach (aaGlobalProfiles($d) as $profile) if (isset($profile['name'])) unset($cacheInput[$profile['name']]);
         foreach ($schema as $field) {
             if (($field['mapping'] ?? '') === 'person.name') unset($cacheInput[$field['key']]);
         }
         $storedInput = json_decode($report['input_json'], true, 32, JSON_THROW_ON_ERROR);
         $cacheInput['birth_coordinates'] = $storedInput['birth_coordinates'] ?? null;
+        if ($multi) $cacheInput['birth_coordinates_by_field'] = $storedInput['birth_coordinates_by_field'] ?? [];
         if (is_array($cacheInput['birth_coordinates'])) {
             $cacheInput['birth_coordinates'] = ['latitude' => (float)($cacheInput['birth_coordinates']['latitude'] ?? 0), 'longitude' => (float)($cacheInput['birth_coordinates']['longitude'] ?? 0)];
         }
@@ -568,7 +576,8 @@ if (
             . "Distinguish natal doshas from current transits.\n"
             . "Do not invent planetary positions or dates.\n"
             . "If required calculations are missing, state that clearly.\n"
-            . "Present astrology as traditional interpretation, not guaranteed fact.";
+            . "Present astrology as traditional interpretation, not guaranteed fact."
+            . ($multi ? "\nFor multi-person reports the profiles are explicitly keyed by person. Use only available profiles. A computed traditional matching result is valid for its stated rule set and approximate input only; give the supplied result without claiming astronomically verified certainty. Missing or null means not assessed; never state no dosha unless that specific rule returned absent. Never replace a missing person with another. Do not invent missing results or scores." : '');
 
         // ==================================
         // PREPARE CUSTOMER AND JATHAGAM DATA

@@ -145,9 +145,7 @@ function th($s)
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <link rel="icon" href="<?= th(customerFavicon()) ?>">
-    <?php $aaSeoPage = ['kind' => 'tool', 'row' => $tool];
-    require __DIR__ . '/includes/seo-header.php';
-    unset($aaSeoPage); ?>
+    <?php $aaSeoPage = ['kind'=>'tool','row'=>$tool]; require __DIR__ . '/includes/seo-header.php'; unset($aaSeoPage); ?>
     <style>
         * {
             box-sizing: border-box
@@ -808,13 +806,9 @@ function th($s)
             }
         }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
-    <script src="<?= SITE_URL ?>/assets/js/tool-astronomy.js"></script>
-    <script src="<?= SITE_URL ?>/assets/js/tool-form-renderer.js"></script>
-    <?php websiteThemeStyles();
-    addonToolStyles();
-    aaCompactInterconnectStyles(); ?>
-</head>
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script><script src="<?= th(rtrim(SITE_URL, '/')) ?>/assets/js/tool-astronomy.js?v=pair-2"></script>
+<link rel="stylesheet" href="<?= th(rtrim(SITE_URL, '/')) ?>/assets/css/tool-effects.css?v=2">
+<script src="<?= th(rtrim(SITE_URL, '/')) ?>/assets/js/tool-effects.js?v=2"></script><?php addonToolStyles(); aaCompactInterconnectStyles(); ?></head>
 
 <body><?php require __DIR__ . '/includes/nav-bar.php'; ?><main><small>AARADHANAI · ASTRO TOOLS</small>
         <h1><?= th($tool['name']) ?></h1>
@@ -843,6 +837,7 @@ function th($s)
     </main><?php aaCompactInterconnect($c['interconnect'] ?? [], 0, (int)$tool['id']); ?><?php require __DIR__ . '/includes/footer.php'; ?><script type="application/json" id="cfg">
         <?= json_encode(array_intersect_key($c, array_flip(['form_config', 'form_design', 'output_design'])), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?>
     </script>
+    <script src="/assets/js/tool-form-renderer.js?v=7"></script>
     <script>
         const c = JSON.parse(document.getElementById('cfg').textContent),
             f = document.getElementById('test'),
@@ -970,43 +965,8 @@ function th($s)
             }
             if (hex(d.background) && hex(d.gradientTo)) n.style.background = 'linear-gradient(145deg,' + d.background + ',' + d.gradientTo + ')';
             if (d.depth === true || d.depth === 'true') n.style.boxShadow = '0 7px 0 #00000020, 0 12px 24px #00000018, inset 0 1px 0 #ffffff30';
-            if (d.effect === 'coin') {
-                const v = n.querySelector('.tb-number,.result-number');
-                if (v) {
-                    const value = v.textContent;
-                    const uid = 'orbit-' + (++premium.coinId);
-                    const svg = "<svg viewBox=\"0 0 340 210\" width=\"100%\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\"><defs><radialGradient id=\"coin\" cx=\"30%\" cy=\"20%\" r=\"85%\"><stop offset=\"0%\" stop-color=\"#FFF8D6\"/><stop offset=\"40%\" stop-color=\"#E9BF70\"/><stop offset=\"100%\" stop-color=\"#9C6020\"/></radialGradient><radialGradient id=\"glow\"><stop offset=\"0%\" stop-color=\"#E9BF70\" stop-opacity=\".35\"/><stop offset=\"100%\" stop-color=\"#E9BF70\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"170\" cy=\"96\" r=\"104\" fill=\"url(#glow)\"/><ellipse cx=\"170\" cy=\"190\" rx=\"65\" ry=\"10\" fill=\"#170B04\"/><circle cx=\"170\" cy=\"98\" r=\"94\" fill=\"none\" stroke=\"#A77B42\" stroke-dasharray=\"2 8\"/><circle cx=\"170\" cy=\"98\" r=\"81\" fill=\"none\" stroke=\"#8D6333\"/><circle cx=\"170\" cy=\"105\" r=\"66\" fill=\"#83501C\"/><circle cx=\"170\" cy=\"95\" r=\"66\" fill=\"url(#coin)\" stroke=\"#FFE6A5\" stroke-width=\"2\"/><circle cx=\"170\" cy=\"95\" r=\"57\" fill=\"none\" stroke=\"#A67631\" stroke-width=\"2\"/><circle cx=\"170\" cy=\"95\" r=\"52\" fill=\"none\" stroke=\"#FFE9B1\"/><text x=\"172\" y=\"130\" text-anchor=\"middle\" font-size=\"98\" font-weight=\"bold\" fill=\"#87521B\"></text><text x=\"168\" y=\"125\" text-anchor=\"middle\" font-size=\"98\" font-weight=\"bold\" fill=\"#FFF4CD\"></text><path d=\"M 43 45 h 10 M 48 40 v 10\" stroke=\"#F2D49A\" stroke-width=\"1.4\"/><path d=\"M 287 45 h 10 M 292 40 v 10\" stroke=\"#F2D49A\" stroke-width=\"1.4\"/><path d=\"M 45 150 h 10 M 50 145 v 10\" stroke=\"#F2D49A\" stroke-width=\"1.4\"/><path d=\"M 285 150 h 10 M 290 145 v 10\" stroke=\"#F2D49A\" stroke-width=\"1.4\"/><path d=\"M 165 5 h 10 M 170 0 v 10\" stroke=\"#F2D49A\" stroke-width=\"1.4\"/></svg>";
-                    v.innerHTML = svg.replace(/\bcoin\b/g, uid + '-coin').replace(/\bglow\b/g, uid + '-glow');
-                    v.querySelectorAll('text').forEach(t => {
-                        t.textContent = value;
-                    });
-                    const motionSvg = v.querySelector('svg');
-                    const duration = Number.isInteger(d.animationDuration) && d.animationDuration >= 1000 && d.animationDuration <= 12000 ? d.animationDuration : 3500;
-                    motionSvg.style.setProperty('--tb-motion-duration', duration + 'ms');
-                    motionSvg.style.setProperty('--tb-motion-loop', d.animationLoop === false ? '1' : 'infinite');
-                    const group = (nodes, cls, parent = motionSvg) => {
-                        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-                        g.setAttribute('class', 'tb-motion-part ' + cls);
-                        parent.insertBefore(g, nodes[0]);
-                        nodes.forEach(x => g.appendChild(x));
-                        return g;
-                    };
-                    const circles = [...motionSvg.children].filter(x => x.localName === 'circle');
-                    const texts = [...motionSvg.children].filter(x => x.localName === 'text');
-                    if (d.animation === 'float' || d.rotate3D === true) {
-                        const g = group([...circles.slice(3), ...texts], d.animation === 'float' ? 'tb-motion-float' : 'tb-motion-rotate');
-                        if (d.animation === 'float' && d.rotate3D === true) group([...g.children], 'tb-motion-rotate', g);
-                    }
-                    if (d.orbit === true) group(circles.slice(1, 3), 'tb-motion-orbit');
-                    if (d.animatedShadow === true) motionSvg.querySelector('ellipse').classList.add('tb-motion-part', 'tb-motion-shadow');
-                    if (d.sparkle === true) motionSvg.querySelectorAll('path').forEach(x => x.classList.add('tb-motion-part', 'tb-motion-sparkle'));
-                    v.setAttribute('aria-label', value);
-                    v.setAttribute('role', 'img');
-                    v.style.cssText += ';display:block;width:100%;max-width:340px;margin:8px auto;';
-                }
-            }
+            ToolEffects.apply(n, d);
         }
-        premium.coinId = 0;
 
         function render(data) {
             r.replaceChildren();

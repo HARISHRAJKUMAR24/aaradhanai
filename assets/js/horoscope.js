@@ -312,7 +312,7 @@ async function fetchLocations(query, signal) {
                     // Conservative settlement filter; do not offer buildings or landmarks.
                     const english = e.descriptions?.en?.value || '';
                     if (!/\b(city|town|village|municipality|hamlet|suburb|settlement|locality|district)\b/i.test(english)) return [];
-                    return [{ geometry: { coordinates: [c.longitude, c.latitude] }, properties: { name: e.labels?.[lang]?.value || e.labels?.[scriptLang]?.value || hit.label, state: description, type: 'locality', source: 'wikidata' } }];
+                    return [{ geometry: { coordinates: [c.longitude, c.latitude] }, properties: { name: e.labels?.[lang]?.value || e.labels?.[scriptLang]?.value || hit.label, state: description, type: 'locality', country_code: claims.P17[0]?.mainsnak?.datavalue?.value?.id==='Q668'?'IN':'', source: 'wikidata' } }];
                 }).filter(validCoordinates);
             }
             succeeded = true;
@@ -417,6 +417,7 @@ function attachLocationAutocomplete(inputEl, onSelect) {
             city: details.city,
             state: details.state,
             country: details.country,
+            countryCode: String(feature.properties?.countrycode || feature.properties?.country_code || (details.country==='India'?'IN':'')).toUpperCase(),
             lat: Number(lat.toFixed(6)),
             lon: Number(lon.toFixed(6))
         };
@@ -673,6 +674,124 @@ let SYS = '',
     submitted = {},
     selectedCoords = null;
 const controls = new Map();
+const aaCoordsByField = new Map();
+let aaMultiFacts = null;
+// Prefix-based profile convention: bride_dob, groom_dob, person2_dob etc.
+function aaProfiles() {
+    const groups = new Map();
+    for (const f of config?.form_config || []) {
+        if (f.disabled) continue;
+        const m = /^([a-z][a-z0-9_]*)_(dob|birth_date|birth_time|birth_place|name)$/i.exec(f.key);
+        if (!m) continue;
+        const id = m[1], role = ({dob:'date',birth_date:'date',birth_time:'time',birth_place:'place',name:'name'})[m[2]];
+        const g = groups.get(id) || {id};
+        if (g[role] && g[role] !== f.key) throw Error('Ambiguous profile fields: '+id);
+        g[role] = f.key; groups.set(id,g);
+    }
+    return [...groups.values()].filter(g=>g.date);
+}
+function aaIsMulti() { return aaProfiles().length > 1; }
+function aaValidCoord(c) { return !!c && Number.isFinite(c.lat) && Number.isFinite(c.lon) && Math.abs(c.lat)<=90 && Math.abs(c.lon)<=180; }
+function aaSaveCoordinates(input) {
+    const map = {};
+    for (const {f} of fields) if (f.type==='location' && input[f.key] && aaValidCoord(aaCoordsByField.get(f.key))) {
+        const c=aaCoordsByField.get(f.key); map[f.key]={latitude:c.lat,longitude:c.lon,country_code:c.countryCode||''};
+    }
+    if (aaIsMulti()) input.birth_coordinates_by_field=map;
+    else if (selectedCoords) input.birth_coordinates={latitude:selectedCoords.lat,longitude:selectedCoords.lon};
+}
+function aaSetLocation(f,c) {
+    if (aaValidCoord(c)) aaCoordsByField.set(f.key,c); else aaCoordsByField.delete(f.key);
+    selectedCoords = aaCoordsByField.values().next().value || null;
+}
+function aaBuildProfiles(input) {
+    const profiles = {};
+    for (const g of aaProfiles()) {
+        const date=input[g.date], time=input[g.time], coord=aaCoordsByField.get(g.place);
+        const p={status:'unavailable',date_field:g.date,time_field:g.time||null,place_field:g.place||null};
+        profiles[g.id]=p;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date||'') || date>new Date().toISOString().slice(0,10) || !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time||'') || !aaValidCoord(coord)) continue;
+        // Existing astronomy engine assumes Indian standard time. Do not guess foreign timezones.
+        if (coord.countryCode!=='IN' || coord.lat<6 || coord.lat>38 || coord.lon<68 || coord.lon>98) {p.reason='Unsupported birth timezone';continue;}
+        const [y,m,d]=date.split('-').map(Number),[h,mi,s=0]=time.split(':').map(Number);
+        const check=new Date(Date.UTC(y,m-1,d)); if(check.getUTCFullYear()!==y||check.getUTCMonth()!==m-1||check.getUTCDate()!==d) continue;
+        const R=compute(y,m,d,h,mi,s,5.5,coord.lat,coord.lon), A=analyse(R), ds=dashas(R.P.Moon.l,R.jd);
+        if (!Number.isFinite(R.P.Moon.l)||!Number.isFinite(R.lg)) continue;
+        const active=ds.find(x=>A.now>=x.st&&A.now<x.en), bh=active&&bhuktis(active).find(x=>A.now>=x.st&&A.now<x.en);
+        Object.assign(p,{status:'approximate_browser',birth_date:date,birth_time:time,coordinates:{latitude:coord.lat,longitude:coord.lon,country_code:coord.countryCode||''},moon_longitude:R.P.Moon.l,lagna_longitude:R.lg,planets:Object.fromEntries(Object.entries(R.P).map(([k,v])=>[k,{longitude:v.l,house:A.hs[k],retrograde:v.r}])),current_dasha:active?{lord:active.L,start:fd(active.st),end:fd(active.en)}:null,current_bhukti:bh?{lord:bh.L,start:fd(bh.st),end:fd(bh.en)}:null});
+    }
+    return JSON.stringify({version:'aa-multi-v1',source:'Approximate browser astronomy, unverified',profiles});
+}
+
+
+function aaShowComparisonReport(input, rawFacts) {
+    const root=$('aaComparisonProfiles');
+    if (!root) throw Error('Comparison report layout is unavailable.');
+    let facts={}; try { facts=JSON.parse(rawFacts||'{}'); } catch (_) {}
+    const lang=String(aaReportLanguage()).toLowerCase().split(/[-_]/)[0];
+    const copy=({
+        ta:{title:'பிறப்பு விவரங்கள்',bride:'மணமகள்',groom:'மணமகன்',person:'நபர்',date:'பிறந்த தேதி',time:'பிறந்த நேரம்',place:'பிறந்த ஊர்',rasi:'ராசி',star:'நட்சத்திரம்',lagna:'லக்னம்',pada:'பாதம்',d1:'ராசி கட்டம்',d9:'நவாம்சம்',asc:'ல',unknown:'கிடைக்கவில்லை',approx:'தோராயமான நேரம்',note:'நீங்கள் வழங்கிய பிறப்பு விவரங்களின் அடிப்படையில் உருவாக்கப்பட்ட ஜாதகக் கட்டங்கள்.',missing:'இந்த நபரின் தனிப்பட்ட ஜாதகக் கணக்கீடு கிடைக்கவில்லை.'},
+        ml:{title:'ജനന വിവരങ്ങൾ',bride:'വധു',groom:'വരൻ',person:'വ്യക്തി',date:'ജനന തീയതി',time:'ജനന സമയം',place:'ജനന സ്ഥലം',rasi:'രാശി',star:'നക്ഷത്രം',lagna:'ലഗ്നം',pada:'പാദം',d1:'രാശി ചക്രം',d9:'നവാംശം',asc:'ല',unknown:'ലഭ്യമല്ല',approx:'ഏകദേശ സമയം',note:'നിങ്ങൾ നൽകിയ ജനന വിവരങ്ങളുടെ അടിസ്ഥാനത്തിൽ തയ്യാറാക്കിയ ജാതക ചക്രങ്ങൾ.',missing:'ഈ വ്യക്തിയുടെ പ്രത്യേക ജാതക കണക്കുകൂട്ടൽ ലഭ്യമല്ല.'},
+        en:{title:'Birth details',bride:'Bride',groom:'Groom',person:'Person',date:'Birth date',time:'Birth time',place:'Birthplace',rasi:'Rasi',star:'Nakshatra',lagna:'Lagna',pada:'Pada',d1:'Rasi chart',d9:'Navamsa',asc:'Asc',unknown:'Unavailable',approx:'Approximate time',note:'Birth charts prepared using the birth details you provided.',missing:'Independent chart calculation is unavailable for this person.'}
+    })[lang]||{title:'Birth details',bride:'Bride',groom:'Groom',person:'Person',date:'Birth date',time:'Birth time',place:'Birthplace',rasi:'Rasi',star:'Nakshatra',lagna:'Lagna',pada:'Pada',d1:'Rasi chart',d9:'Navamsa',asc:'Asc',unknown:'Unavailable',approx:'Approximate time',note:'Birth charts prepared using the birth details you provided.',missing:'Independent chart calculation is unavailable for this person.'};
+    const mlRasi=['മേടം','ഇടവം','മിഥുനം','കർക്കടകം','ചിങ്ങം','കന്നി','തുലാം','വൃശ്ചികം','ധനു','മകരം','കുംഭം','മീനം'];
+    const mlStar=['അശ്വതി','ഭരണി','കാർത്തിക','രോഹിണി','മകയിരം','തിരുവാതിര','പുണർതം','പൂയം','ആയില്യം','മകം','പൂരം','ഉത്രം','അത്തം','ചിത്തിര','ചോതി','വിശാഖം','അനിഴം','തൃക്കേട്ട','മൂലം','പൂരാടം','ഉത്രാടം','തിരുവോണം','അവിട്ടം','ചതയം','പൂരുരുട്ടാതി','ഉത്രട്ടാതി','രേവതി'];
+    const mlPlanet={Sun:'സൂ',Moon:'ച',Mars:'ചൊ',Mercury:'ബു',Jupiter:'ഗു',Venus:'ശു',Saturn:'ശ',Rahu:'രാ',Ketu:'കേ'};
+    const enPlanet={Sun:'Su',Moon:'Mo',Mars:'Ma',Mercury:'Me',Jupiter:'Ju',Venus:'Ve',Saturn:'Sa',Rahu:'Ra',Ketu:'Ke'};
+    const signNames=lang==='ta'?RA:lang==='ml'?mlRasi:RAE;
+    const starNames=lang==='ta'?NK:lang==='ml'?mlStar:NKE;
+    const symbols=lang==='ta'?PA:lang==='ml'?mlPlanet:enPlanet;
+    const make=(tag,cls,txt)=>{const n=document.createElement(tag); if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n;};
+    const validLon=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<360;
+    function makeChart(p,divisional) {
+        const title=divisional===9?copy.d9:copy.d1;
+        const box=make('div');box.append(make('h3','',title+' — D'+divisional));
+        const el=make('div','chart');el.setAttribute('aria-label',title);
+        const sg={}, asc=Math.floor(p.lagna_longitude*divisional/30)%12;
+        Object.entries(p.planets).forEach(([k,v])=>{if(symbols[k]&&validLon(v.longitude))sg[k]=Math.floor(v.longitude*divisional/30)%12;});
+        HOME.forEach((pos,i)=>{
+            const c=make('div','c'+(i===asc?' lg':''));
+            c.style.gridRow=String(pos[0]+1);c.style.gridColumn=String(pos[1]+1);
+            const planets=Object.keys(sg).filter(k=>sg[k]===i).map(k=>symbols[k]);
+            if(i===asc)planets.unshift(copy.asc);
+            c.append(make('b','',planets.join(' ')),make('i','',signNames[i]));
+            el.append(c);
+        });
+        const mid=make('div','c mid');mid.append(document.createTextNode(title),make('br'),document.createTextNode('D'+divisional));el.append(mid);box.append(el);
+        return box;
+    }
+    root.replaceChildren();
+    const profiles=aaProfiles();
+    profiles.forEach((g,index)=>{
+        const p=facts.profiles?.[g.id]||{};
+        const role=g.id==='bride'?copy.bride:g.id==='groom'?copy.groom:copy.person+' '+(index+1);
+        const card=make('section','panel chart-detail aa-compare-person');
+        card.append(make('h2','',role+(input[g.name]?' — '+String(input[g.name]):'')+' / '+copy.title));
+        const grid=make('div','aa-compare-fields');
+        const field=(label,value)=>{const f=make('div','aa-compare-field');f.append(make('small','',label),make('strong','',value||copy.unknown));grid.append(f);};
+        const date=String(input[g.date]||''); const time=String(input[g.time]||'');
+        field(copy.date,/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date);
+        field(copy.time,time.startsWith('approximate:')?copy.approx:time);
+        field(copy.place,input[g.place]);
+        const ready=p.status==='approximate_browser'&&validLon(p.moon_longitude)&&validLon(p.lagna_longitude)&&p.planets&&['Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'].every(k=>validLon(p.planets[k]?.longitude));
+        const mn=ready?nak(p.moon_longitude):null;
+        field(copy.rasi,ready?signNames[Math.floor(p.moon_longitude/30)]:copy.unknown);
+        field(copy.star,mn?starNames[mn.i]+' · '+copy.pada+' '+mn.pada:copy.unknown);
+        field(copy.lagna,ready?signNames[Math.floor(p.lagna_longitude/30)]:copy.unknown);
+        card.append(grid);
+        if (ready){const charts=make('div','charts');charts.append(makeChart(p,1),makeChart(p,9));card.append(charts,make('p','aa-compare-note',copy.note));}
+        else card.append(make('p','aa-compare-note',copy.missing));
+        root.append(card);
+    });
+    document.querySelector('.technical').hidden=true;
+    root.hidden=false;
+    aaReportStatic();
+    $('cvn').textContent=profiles.map((g,i)=>input[g.name]|| (g.id==='bride'?copy.bride:g.id==='groom'?copy.groom:copy.person+' '+(i+1))).join(' & ');
+    $('report').style.display='block';$('printReport').hidden=true;
+    approximateRun=true; // legacy single chart variable only; each comparison profile has its own status.
+    LAST={R:null,A:{now:Date.now()/864e5+2440587.5},name:'',gender:'',ds:[]};
+    $('err').textContent='';$('generate').disabled=true;
+}
 
 
 const form = $('f'); form.noValidate = true;
@@ -753,10 +872,10 @@ function aaBindCleanControl(n, f) {
     n.addEventListener('compositionend', () => { aaCleanControl(n,f); n.dispatchEvent(new Event('input', {bubbles:true})); });
 }
 
-function validField(item) { const { f, w } = item; if (f.disabled) return true; const v = controls.get(f.key)?.(); if (f.type === 'location' && v && !selectedCoords) return false; if (f.required && (v == null || v === '' || v === false || (Array.isArray(v) && !v.length))) return false; return [...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].every(n => n.disabled || n.checkValidity()); }
+function validField(item) { const { f, w } = item; if (f.disabled) return true; const v = controls.get(f.key)?.(); if (f.type === 'location' && v && !aaCoordsByField.has(f.key)) return false; if (f.required && (v == null || v === '' || v === false || (Array.isArray(v) && !v.length))) return false; return [...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].every(n => n.disabled || n.checkValidity()); }
 let aaLocationValidationBusy = false;
 async function aaResolveFieldLocation(item) {
-    if (!item || item.f.disabled || item.f.type !== 'location' || selectedCoords) return;
+    if (!item || item.f.disabled || item.f.type !== 'location' || aaCoordsByField.has(item.f.key)) return;
     const input = item.w.querySelector('input');
     if (input?.value.trim()) { const resolve = aaLocationResolvers.get(input); if (!resolve) throw Error(locationMessage('select')); await resolve(); }
 }
@@ -825,11 +944,60 @@ function aaTimePicker(input, f) {
     }
     aaTimeAdapters.set(input, sync); sync();
 }
-function aaSyncTimePickers(w) { w.querySelectorAll('input[type=time]').forEach(n => aaTimeAdapters.get(n)?.()); }
+function aaSyncTimePickers(w) { w.querySelectorAll('input[type=time]').forEach(n => aaTimeAdapters.get(n)?.()); w.querySelectorAll('input[type=date]').forEach(n => aaDateAdapters.get(n)?.()); }
+
+
+const aaDateAdapters = new WeakMap();
+function aaDatePicker(input, f, updates) {
+    if (f.min) input.min = f.min;
+    if (f.max) input.max = f.max;
+    if (!['split','dropdown'].includes(f.dateStyle)) return;
+    const row = document.createElement('div');
+    row.className = 'aa-date-parts';
+    Object.assign(row.style,{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'8px',width:'100%'});
+    input.after(row); input.style.display='none'; input.tabIndex=-1;
+    const parts = {}, pad = n => String(n).padStart(2,'0');
+    const order = f.dateFormat === 'YYYY-MM-DD' ? ['year','month','day'] : f.dateFormat === 'MM/DD/YYYY' ? ['month','day','year'] : ['day','month','year'];
+    const today = new Date();
+    const min = Number(input.min.slice(0,4)) || 1900;
+    const max = Number(input.max.slice(0,4)) || today.getFullYear();
+    const labels = {en:{day:'Day',month:'Month',year:'Year'},ta:{day:'நாள்',month:'மாதம்',year:'ஆண்டு'},ml:{day:'ദിവസം',month:'മാസം',year:'വർഷം'}};
+    for (const key of order) {
+        const n = document.createElement(f.dateStyle === 'dropdown' ? 'select' : 'input');
+        n.dataset.aaTimePart='1'; n.style.minWidth='0'; n.style.width='100%'; n.style.boxSizing='border-box';
+        if(n.tagName==='SELECT') {
+            n.add(new Option('',''));
+            const lo=key==='year'?min:1, hi=key==='year'?max:key==='month'?12:31;
+            for(let i=lo;i<=hi;i++){const v=key==='year'?String(i):pad(i);n.add(new Option(v,v));}
+        } else {n.type='text';n.inputMode='numeric';n.maxLength=key==='year'?4:2;}
+        n.disabled=input.disabled||input.readOnly;
+        parts[key]=n;row.append(n);
+        updates.push(()=>{const label=(labels[$('lang').value]||labels.en)[key];n.setAttribute('aria-label',label);if(n.tagName==='SELECT')n.options[0].textContent=label;else n.placeholder=label;});
+        n.addEventListener('input',commit);n.addEventListener('change',commit);
+    }
+    function commit(){
+        const y=parts.year.value,m=parts.month.value,d=parts.day.value;
+        const candidate=/^\d{4}$/.test(y)&&/^\d{1,2}$/.test(m)&&/^\d{1,2}$/.test(d)?`${y}-${pad(m)}-${pad(d)}`:'';
+        const previous=input.value;
+        input.value=candidate;
+        input.setCustomValidity(!input.value && (y||m||d)?'Enter a valid date':'');
+        if(previous!==input.value)input.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    function sync(){
+        input.setCustomValidity('');
+        const [y='',m='',d='']=input.value.split('-');
+        for(const [key,v] of Object.entries({year:y,month:m,day:d})){
+            const n=parts[key];
+            if(v&&n.tagName==='SELECT'&&![...n.options].some(o=>o.value===v))n.add(new Option(v,v));
+            n.value=v;
+        }
+    }
+    aaDateAdapters.set(input,sync);sync();
+}
 
 function loadConfig(x) {
     if (!Array.isArray(x.form_config) || !Array.isArray(x.topics_config)) throw Error('Invalid configuration');
-    config = x; const d = x.design_config || {}; wizard = !!d.wizard; applySavedDesign(d); step = 0; controls.clear(); fields = []; selectedCoords = null;
+    config = x; const d = x.design_config || {}; wizard = !!d.wizard; applySavedDesign(d); step = 0; controls.clear(); fields = []; selectedCoords = null; aaCoordsByField.clear(); aaMultiFacts=null;
     $('domainTitle').textContent = x.general?.name || 'Astro Domain'; $('reportDomain').textContent = $('domainTitle').textContent; $('domainDesc').textContent = x.general?.short_description || ''; $('configStatus').textContent = 'Configuration loaded';
     const root = $('dynamicFields'); root.replaceChildren(); root.classList.toggle('wizard', wizard); root.removeAttribute('style');
     $('lang').replaceChildren(); for (const code of x.general?.languages || ['en']) $('lang').add(new Option(aaLanguageName(code), code));
@@ -853,7 +1021,7 @@ function loadConfig(x) {
             const row = document.createElement('div'); row.className = 'choice-grid' + (d.choiceStyle === 'card' ? ' aa-global-choice' : d.choiceStyle === 'radio' ? ' aa-global-choice aa-global-radio' : ''); w.append(row); opts.forEach((o, i) => { const lab = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'); lab.className = 'choice-card'; r.type = 'radio'; r.name = 'choice_' + fields.length; r.value = o; r.required = !!f.required; r.disabled = !!f.disabled; r.checked = o === f.default; lab.append(r); if ((typeof d.iconCards === 'boolean' ? d.iconCards : f.iconCards)) { const icon = document.createElement('span'); icon.className = 'choice-icon'; if (d.choiceStyle === 'radio') icon.append(aaChoiceSvg(o)); else icon.textContent = ({ male: '♂', female: '♀' })[String(o).toLowerCase()] || '✦'; lab.append(icon); } lab.append(t); row.append(lab); updates.push(() => t.textContent = optionLabel(o, i)); }); controls.set(f.key, () => row.querySelector(':checked')?.value || '');
         } else {
             if (['select', 'radio', 'multiselect'].includes(f.type)) { n = document.createElement('select'); n.multiple = f.type === 'multiselect'; if (!n.multiple) n.add(new Option('—', '')); opts.forEach((o, i) => { const op = new Option(o, o); n.add(op); updates.push(() => op.textContent = optionLabel(o, i)); }); } else if (f.type === 'textarea') n = document.createElement('textarea'); else { n = document.createElement('input'); n.type = ['date', 'time', 'number', 'email', 'tel', 'password', 'range', 'checkbox'].includes(f.type) ? f.type : 'text'; }
-            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); aaBindCleanControl(n, f); if (f.type === 'time') aaTimePicker(n, f); if (f.type === 'location') attachLocationAutocomplete(n, c => { selectedCoords = c; aaSaveDraft(); }); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
+            n.required = !!f.required; n.disabled = !!f.disabled; n.readOnly = !!f.readonly; n.value = f.type === 'location' ? '' : (f.default || ''); w.append(n); aaBindCleanControl(n, f); if (f.type === 'time') aaTimePicker(n, f); if (f.type === 'date') aaDatePicker(n, f, updates); if (f.type === 'location') attachLocationAutocomplete(n, c => { aaSetLocation(f,c); aaSaveDraft(); }); updates.push(() => n.placeholder = translations().placeholder || f.placeholder || ''); controls.set(f.key, () => n.disabled ? undefined : n.multiple ? [...n.selectedOptions].map(o => o.value) : n.type === 'checkbox' ? n.checked : n.value);
         }
         const help = document.createElement('p'); help.className = 'note'; w.append(help); updates.push(() => { l.textContent = translations().label || f.label || f.key; help.textContent = translations().help || f.help || ''; }); fields.push({ f, w, updates });
     }
@@ -1067,7 +1235,7 @@ async function runAll() {
     const active = ds.find(d => A.now >= d.st && A.now < d.en);
     const bh = active && bhuktis(active).find(b => A.now >= b.st && A.now < b.en);
     const saturnHouse = approximateRun ? null : (Math.floor(sidLon('Saturn', A.now) / 30) - Math.floor(R.P.Moon.l / 30) + 12) % 12 + 1;
-    const facts = approximateRun ? 'Exact birth chart unavailable. Do not infer chart positions.' : 'Saturn house from natal Moon: ' + saturnHouse + '; Sade Sati active: ' + [12, 1, 2].includes(saturnHouse) + '\n' + A.ctx + '\nDetected rules: ' + JSON.stringify(A.y) + '\nCurrent date (IST): ' + fd(A.now) + '\nCurrent Saturn sign: ' + RAE[Math.floor(sidLon('Saturn', A.now) / 30)] + '\nCurrent dasha: ' + (active ? PT[active.L] + ' ' + fd(active.st) + ' to ' + fd(active.en) : 'Unavailable') + '\nCurrent bhukti: ' + (bh ? PT[bh.L] + ' ' + fd(bh.st) + ' to ' + fd(bh.en) : 'Unavailable') + '\nOnly Saturn transit is calculated; other transit dates are unavailable.';
+    const facts = aaMultiFacts !== null ? aaMultiFacts : approximateRun ? 'Exact birth chart unavailable. Do not infer chart positions.' : 'Saturn house from natal Moon: ' + saturnHouse + '; Sade Sati active: ' + [12, 1, 2].includes(saturnHouse) + '\n' + A.ctx + '\nDetected rules: ' + JSON.stringify(A.y) + '\nCurrent date (IST): ' + fd(A.now) + '\nCurrent Saturn sign: ' + RAE[Math.floor(sidLon('Saturn', A.now) / 30)] + '\nCurrent dasha: ' + (active ? PT[active.L] + ' ' + fd(active.st) + ' to ' + fd(active.en) : 'Unavailable') + '\nCurrent bhukti: ' + (bh ? PT[bh.L] + ' ' + fd(bh.st) + ' to ' + fd(bh.en) : 'Unavailable') + '\nOnly Saturn transit is calculated; other transit dates are unavailable.';
     try {
         const job = async action => {
             const r = await fetch(boot.endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: sig, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, csrf: boot.csrf, report_id: paidReportId || pendingOrder?.id, context: { calculated_data: facts }, ...(!boot.reportMode && action === "queue" && aaSelectedDelivery ? { delivery_option: aaSelectedDelivery } : {}) }) });
@@ -1170,6 +1338,7 @@ $('resumeReport').onclick = () => { restoringReport = false; $('f').requestSubmi
 
 
 function render(R, name, place, date, time, gender) {
+    if ($('aaComparisonProfiles')) $('aaComparisonProfiles').hidden=true;
     aaReportStatic();
     const mo = R.P.Moon.l,
         mn = nak(mo),
@@ -1294,22 +1463,43 @@ $('f').onsubmit = async e => {
     if (!e.restore) restoringReport = false;
     try {
         if (!config) throw Error('Select a saved domain first');
-        if (!e.restore && aaDobInput()) { if (!aaDobInput().value || !aaDobInput().validity.valid) { aaDobPopup(); return; } if (await aaLookupDob(aaDobInput().value)) return; }
+        if (!e.restore && aaDobInput()) { if (!aaDobInput().value || !aaDobInput().validity.valid) { aaDobPopup(); return; } if (!aaIsMulti() && await aaLookupDob(aaDobInput().value)) return; }
         if (!$('lang').value) { aaLanguagePopup(); return; }
         if (wizard && step < fields.length - 1) { $('wizardNext').click(); return; }
         if (aaLocationValidationBusy) return;
         if (!e.restore) for (const {f,w} of fields) w.querySelectorAll('input,textarea').forEach(n => aaCleanControl(n,f));
-        if (!selectedCoords && !e.restore) {
+        if (!e.restore) {
             aaLocationValidationBusy = true;
             const button = $('generate'), wasDisabled = button.disabled;
             button.disabled = true;
             try { for (const item of fields) await aaResolveFieldLocation(item); }
             finally { aaLocationValidationBusy = false; button.disabled = wasDisabled; }
         }
-        const invalid = fields.findIndex(i => !validField(i)); if (invalid >= 0) { step = invalid; updateStep(); throw Error((fields[invalid].f.label || fields[invalid].f.key) + ': ' + tr()[12]); }
+        const invalid = fields.findIndex(i => !(e.restore && aaIsMulti() && i.f.type==='location' && !aaCoordsByField.has(i.f.key)) && !validField(i)); if (invalid >= 0) { step = invalid; updateStep(); throw Error((fields[invalid].f.label || fields[invalid].f.key) + ': ' + tr()[12]); }
         if (paymentBusy) return;
         if (ab) ab.abort();
         submitted = Object.fromEntries([...controls].map(([k, get]) => [k, get()]));
+        const multi = aaIsMulti();
+        aaMultiFacts=null;
+        if (multi) {
+            aaSaveCoordinates(submitted);
+            aaMultiFacts=aaBuildProfiles(submitted);
+            if (!e.restore && !boot.reportMode) {
+                if (aaDeliveryDialogPending) return;
+                aaDeliveryDialogPending=true;
+                try { aaSelectedDelivery=await aaChooseDelivery(); } finally { aaDeliveryDialogPending=false; }
+                if (!aaSelectedDelivery) return;
+            }
+            const snapshot=JSON.stringify([submitted,$('lang').value]);
+            if (paidSnapshot!==snapshot) {
+                if (paymentBusy) return;
+                if (pendingOrder && pendingOrder.snapshot!==snapshot) pendingOrder=null;
+                paidReportId=null;
+                if (!await unlockReport()) { pendingOrder.snapshot=snapshot; }
+            }
+            aaShowComparisonReport(submitted,aaMultiFacts);
+            runAll(); return;
+        }
         const get = (mapping, keys, type) => {
             const f = config.form_config.find(f => f.mapping === mapping) || config.form_config.find(f => keys.includes(f.key)) || config.form_config.find(f => f.type === type);
             return f ? submitted[f.key] : '';
@@ -1376,6 +1566,24 @@ async function restoreSavedReport() {
         if (!r || !r.input || ![...$('lang').options].some(o => o.value === r.language)) throw Error('Saved report configuration unavailable.');
         $('lang').value = r.language;
         $('lang').onchange();
+        if (aaIsMulti()) {
+            submitted=r.input;
+            aaCoordsByField.clear(); selectedCoords=null;
+            for (const {f} of fields) {
+                if (f.type!=='location') continue;
+                const c=submitted.birth_coordinates_by_field?.[f.key];
+                if(c && Number.isFinite(Number(c.latitude)) && Number.isFinite(Number(c.longitude))) {
+                    aaSetLocation(f,{lat:Number(c.latitude),lon:Number(c.longitude),name:String(submitted[f.key]||''),countryCode:String(c.country_code||'')});
+                }
+            }
+            const snapshot=JSON.stringify([submitted,r.language]);
+            pendingOrder={id:r.id,amount:r.amount,unlocked:r.unlocked,snapshot};
+            paidReportId=r.unlocked?r.id:null; paidSnapshot=r.unlocked?snapshot:null;
+            aaMultiFacts=aaBuildProfiles(submitted);
+            aaShowComparisonReport(submitted,aaMultiFacts);
+            restoringReport=true;
+            runAll(); return;
+        }
         for (const { f, w } of fields) {
             const v = r.input[f.key];
             if (v == null || f.disabled) continue;
@@ -1392,17 +1600,17 @@ async function restoreSavedReport() {
             }
             aaSyncTimePickers(w);
             if (f.type === 'location') {
-                const c = r.input.birth_coordinates;
-                if (!c || !Number.isFinite(Number(c.latitude)) || !Number.isFinite(Number(c.longitude))) return;
-                selectedCoords = { lat: Number(c.latitude), lon: Number(c.longitude), name: String(v) };
+                const c = aaIsMulti() ? r.input.birth_coordinates_by_field?.[f.key] : r.input.birth_coordinates;
+                if (!c || !Number.isFinite(Number(c.latitude)) || !Number.isFinite(Number(c.longitude))) { if (v && !aaIsMulti()) throw Error('Saved birthplace coordinates missing.'); continue; }
+                aaSetLocation(f,{ lat: Number(c.latitude), lon: Number(c.longitude), name: String(v), countryCode:String(c.country_code||'') });
                 const badge = w.querySelector('.loc-meta'); if (badge) { badge.hidden = false; badge.className = 'loc-meta confirmed'; badge.textContent = '✓ ' + v; }
             }
         }
-        if (!selectedCoords || fields.some(f => !validField(f))) throw Error('Saved birth details are incomplete.');
+        if ((!aaIsMulti() && !selectedCoords) || fields.some(f => !(aaIsMulti() && f.f.type==='location' && !aaCoordsByField.has(f.f.key)) && !validField(f))) throw Error('Saved birth details are incomplete.');
         step = Math.max(0, fields.length - 1); updateStep();
         const input = Object.fromEntries([...controls].map(([k, get]) => [k, get()]));
-        input.birth_coordinates = { latitude: selectedCoords.lat, longitude: selectedCoords.lon };
-        input.birth_time_mode = r.input.birth_time_mode || 'exact';
+        aaSaveCoordinates(input);
+        if (!aaIsMulti()) input.birth_time_mode = r.input.birth_time_mode || 'exact';
         const snapshot = JSON.stringify([input, r.language]);
         pendingOrder = { id: r.id, amount: r.amount, unlocked: r.unlocked, snapshot };
         paidReportId = r.unlocked ? r.id : null; paidSnapshot = r.unlocked ? snapshot : null;
@@ -1433,7 +1641,7 @@ async function aaInitPreferences() {
         if (p.report_id && !boot.editMode) { aaGoToReport(p.report_id); return; }
         aaRestoreDraft();
         const input = aaDobInput();
-        if (input && p.dob) input.value = p.dob;
+        if (input && p.dob) { input.value = p.dob; aaDateAdapters.get(input)?.(); }
         $('lang').selectedIndex = -1;
         if (p.language && [...$('lang').options].some(o => o.value === p.language)) $('lang').value = p.language;
         $('lang').onchange();
@@ -1449,16 +1657,16 @@ async function aaInitPreferences() {
 function aaDraftKey() { return 'aa-draft-v1:' + boot.draftScope; }
 function aaSaveDraft() {
     if (boot.reportMode || !config || !$('lang').value || aaDraftCleared) return;
-    try { const values = {}; for (const { f, w } of fields) { if (f.disabled) continue; values[f.key] = [...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].map(n => ({ value: n.value, checked: n.checked, selected: n.multiple ? [...n.selectedOptions].map(o => o.value) : null })); } sessionStorage.setItem(aaDraftKey(), JSON.stringify({ values, language: $('lang').value, coords: selectedCoords, step, expires: Date.now() + 86400000 })); } catch (e) { }
+    try { const values = {}; for (const { f, w } of fields) { if (f.disabled) continue; values[f.key] = [...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].map(n => ({ value: n.value, checked: n.checked, selected: n.multiple ? [...n.selectedOptions].map(o => o.value) : null })); } sessionStorage.setItem(aaDraftKey(), JSON.stringify({ values, language: $('lang').value, coords: selectedCoords, coordsByField: Object.fromEntries(aaCoordsByField), step, expires: Date.now() + 86400000 })); } catch (e) { }
 }
 function aaClearDraft() { aaDraftCleared = true; try { sessionStorage.removeItem(aaDraftKey()); } catch (e) { } }
-function aaRestoreDraft() { try { const d = JSON.parse(sessionStorage.getItem(aaDraftKey()) || 'null'); if (!d) return; if (d.expires < Date.now()) { sessionStorage.removeItem(aaDraftKey()); return; } if ([...$('lang').options].some(o => o.value === d.language)) { $('lang').value = d.language; $('lang').onchange(); } for (const { f, w } of fields) { const saved = d.values?.[f.key]; if (!Array.isArray(saved) || f.disabled) continue;[...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].forEach((n, i) => { const v = saved[i]; if (!v) return; if (n.type === 'radio' || n.type === 'checkbox') { n.checked = !!v.checked; if (n.type === 'checkbox' && f.type === 'time') n.onchange?.(); } else if (n.multiple) { [...n.options].forEach(o => o.selected = v.selected?.includes(o.value)); } else n.value = v.value; }); aaSyncTimePickers(w); } if (d.coords && Number.isFinite(d.coords.lat) && Number.isFinite(d.coords.lon)) { selectedCoords = d.coords; const field = fields.find(i => i.f.type === 'location'); const badge = field?.w.querySelector('.loc-meta'); if (badge) { badge.hidden = false; badge.className = 'loc-meta confirmed'; badge.textContent = '✓ ' + d.coords.name; } } step = Math.max(0, Math.min(Number(d.step) || 0, fields.length - 1)); updateStep(); } catch (e) { } }
+function aaRestoreDraft() { try { const d = JSON.parse(sessionStorage.getItem(aaDraftKey()) || 'null'); if (!d) return; if (d.expires < Date.now()) { sessionStorage.removeItem(aaDraftKey()); return; } if ([...$('lang').options].some(o => o.value === d.language)) { $('lang').value = d.language; $('lang').onchange(); } for (const { f, w } of fields) { const saved = d.values?.[f.key]; if (!Array.isArray(saved) || f.disabled) continue;[...w.querySelectorAll('input:not([data-aa-time-part]),select:not([data-aa-time-part]),textarea')].forEach((n, i) => { const v = saved[i]; if (!v) return; if (n.type === 'radio' || n.type === 'checkbox') { n.checked = !!v.checked; if (n.type === 'checkbox' && f.type === 'time') n.onchange?.(); } else if (n.multiple) { [...n.options].forEach(o => o.selected = v.selected?.includes(o.value)); } else n.value = v.value; }); aaSyncTimePickers(w); } if (d.coordsByField && typeof d.coordsByField==='object') { for (const {f,w} of fields) { const c=d.coordsByField[f.key]; if(f.type==='location' && aaValidCoord(c) && controls.get(f.key)?.()===c.name) {aaSetLocation(f,c);const badge=w.querySelector('.loc-meta');if(badge){badge.hidden=false;badge.className='loc-meta confirmed';badge.textContent='✓ '+c.name;}} } } else if (!aaIsMulti() && aaValidCoord(d.coords)) { const item=fields.find(i=>i.f.type==='location'); if(item && controls.get(item.f.key)?.()===d.coords.name) aaSetLocation(item.f,d.coords); } step = Math.max(0, Math.min(Number(d.step) || 0, fields.length - 1)); updateStep(); } catch (e) { } }
 function aaLanguageName(code) { try { return new Intl.DisplayNames([code], { type: 'language' }).of(code) || code; } catch (e) { return code; } }
 function aaSyncLanguageToolbar() {
     const toolbar = $('aaLanguageToolbar'); if (!toolbar) return;
     const select = $('lang'), option = select.selectedOptions[0];
     toolbar.hidden = false;
-    $('aaChangeLanguage').onclick = aaLanguagePopup; const dobButton = $('aaChangeDob'); if (dobButton) { dobButton.onclick = aaDobPopup; const rawDob = aaDobInput()?.value || ''; const tamil = select.value === 'ta'; $('aaChosenDob').textContent = /^\d{4}-\d{2}-\d{2}$/.test(rawDob) ? rawDob.split('-').reverse().join('/') : (tamil ? 'தேதியை தேர்வு செய்யவும்' : 'Choose DOB'); if ($('aaChosenDobLabel')) $('aaChosenDobLabel').textContent = tamil ? 'பிறந்த தேதி' : 'Date of birth'; if ($('aaChangeDobLabel')) $('aaChangeDobLabel').textContent = tamil ? 'மாற்று' : 'Change'; }
+    $('aaChangeLanguage').onclick = aaLanguagePopup; const dobButton = $('aaChangeDob'); if (dobButton) { dobButton.hidden=false; dobButton.onclick = aaDobPopup; const rawDob = aaDobInput()?.value || ''; const tamil = select.value === 'ta'; $('aaChosenDob').textContent = /^\d{4}-\d{2}-\d{2}$/.test(rawDob) ? rawDob.split('-').reverse().join('/') : (tamil ? 'தேதியை தேர்வு செய்யவும்' : 'Choose DOB'); if ($('aaChosenDobLabel')) $('aaChosenDobLabel').textContent = tamil ? 'பிறந்த தேதி' : 'Date of birth'; if ($('aaChangeDobLabel')) $('aaChangeDobLabel').textContent = tamil ? 'மாற்று' : 'Change'; }
     const labels = ({ ta: ['மொழி', 'மாற்று'], ml: ['റിപ്പോർട്ട് ഭാഷ', 'മാറ്റുക'], hi: ['रिपोर्ट की भाषा', 'बदलें'], te: ['నివేదిక భాష', 'మార్చండి'] })[select.value] || ['Report language', 'Change'];
     $('aaChosenLanguageLabel').textContent = labels[0];
     $('aaChosenLanguage').textContent = option?.textContent || 'Choose language';
@@ -1513,16 +1721,16 @@ function aaDobPopup() {
         button.disabled = true; day.disabled = month.disabled = year.disabled = true; error.textContent = '';
         const seq = ++aaDobSeq;
         try {
-            const r = await aaPreference({ action: 'dob', dob });
+            const r = aaIsMulti() && boot.editMode ? {} : await aaPreference({ action: 'dob', dob });
             if (seq !== aaDobSeq) return;
             if (r.report_id) { aaGoToReport(r.report_id); return; }
             const language = $('lang').value;
             if (language) {
-                const saved = await aaPreference({ action: 'save', dob, language });
+                const saved = aaIsMulti() && boot.editMode ? {} : await aaPreference({ action: 'save', dob, language });
                 if (seq !== aaDobSeq) return;
                 if (saved.report_id) { aaGoToReport(saved.report_id); return; }
             }
-            input.value = dob; aaSyncLanguageToolbar(); aaSaveDraft();
+            input.value = dob; aaDateAdapters.get(input)?.(); aaSyncLanguageToolbar(); aaSaveDraft();
             dialog.close();
             if (!$('lang').value) aaLanguagePopup();
         } catch (err) { error.textContent = err.message; } finally { button.disabled = false; day.disabled = month.disabled = year.disabled = false; }
@@ -1538,7 +1746,7 @@ function aaLanguagePopup() {
         e.preventDefault(); if (!chosen) { error.textContent = 'Choose a report language.'; return; }
         const button = dialog.querySelector('.aa-pref-submit'); button.disabled = true;
         try {
-            const r = await aaPreference({ action: 'save', dob: aaDobInput()?.value || '', language: chosen });
+            const r = aaIsMulti() && boot.editMode ? {} : await aaPreference({ action: 'save', dob: aaDobInput()?.value || '', language: chosen });
             if (r.report_id) { aaGoToReport(r.report_id); return; }
             $('lang').value = chosen; $('lang').onchange(); aaSaveDraft(); dialog.close();
         } catch (err) { error.textContent = err.message; } finally { button.disabled = false; }
@@ -1566,7 +1774,7 @@ function aaBindDob() {
     const input = aaDobInput(); if (!input) return;
     input.addEventListener('change', async () => {
         aaSyncLanguageToolbar(); aaSaveDraft();
-        const dob = input.value; if (!dob || !input.validity.valid) return;
+        const dob = input.value; if (!dob || !input.validity.valid || (aaIsMulti() && boot.editMode)) return;
         const seq = ++aaDobSeq;
         try {
             const r = await aaPreference({ action: 'dob', dob });
